@@ -86,23 +86,30 @@ static func crit_damage(attacker: BattleUnit) -> float:
 
 
 ## Odds of each result of `attacker`'s attack on `victim`, as
-## {miss, hit, crit} (sum 1). With `advantage` (grit), the better of two
-## rolls counts:
-##   miss = miss1^2,  crit = 1 - (1 - crit1)^2,  hit = the rest
-## where crit1 = (1 - miss) x crit chance is one roll's crit chance.
-static func outcome_odds(attacker: BattleUnit, victim: BattleUnit, advantage: bool) -> Dictionary:
+## {miss, hit, crit} (sum 1). `edge` (BattleRules.edge_side): 0 = one
+## roll; with a grit edge two rolls are made and
+##   1 (attacker's edge) the better counts:  miss = m^2,
+##                                            crit = 1 - (1 - c)^2
+##  -1 (victim's edge)   the worse counts:   miss = 1 - (1 - m)^2,
+##                                            crit = c^2
+## where m = one roll's miss chance and c = (1 - m) x crit chance is one
+## roll's crit chance; hit = the rest.
+static func outcome_odds(attacker: BattleUnit, victim: BattleUnit, edge: int = 0) -> Dictionary:
 	var miss := miss_chance(attacker, victim)
 	var crit := (1.0 - miss) * crit_chance(attacker, victim)
-	if advantage:
+	if edge > 0:
 		miss = miss * miss
 		crit = 1.0 - (1.0 - crit) * (1.0 - crit)
+	elif edge < 0:
+		miss = 1.0 - (1.0 - miss) * (1.0 - miss)
+		crit = crit * crit
 	return {"miss": miss, "hit": 1.0 - miss - crit, "crit": crit}
 
 
 ## Average damage multiplier of an attack (the AI's expected values):
 ## hit x 1 + crit x crit damage (a miss deals 0).
-static func expected_factor(attacker: BattleUnit, victim: BattleUnit, advantage: bool) -> float:
-	var odds := outcome_odds(attacker, victim, advantage)
+static func expected_factor(attacker: BattleUnit, victim: BattleUnit, edge: int = 0) -> float:
+	var odds := outcome_odds(attacker, victim, edge)
 	return odds.hit + odds.crit * crit_damage(attacker)
 
 ## Ticks a unit waits between two of its turns. At least 1.

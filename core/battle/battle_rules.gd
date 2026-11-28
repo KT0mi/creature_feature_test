@@ -53,8 +53,10 @@ var luck: Luck = Luck.ROLL
 # The attack being resolved right now: its user, the victims it missed
 # and those it crit (BattleUnit -> true). Empty outside an attack.
 var _attack_source: BattleUnit = null
-# The attack being resolved uses grit (advantage).
-var _advantage := false
+# Edge side of each victim's roll in the attack being resolved (victim ->
+# 1 attacker's edge, -1 victim's edge, 0 none; see edge_side()). damage()
+# uses it for EXPECTED values. Empty outside an attack.
+var _edges := {}
 var _missed := {}
 var _crits := {}
 
@@ -156,6 +158,10 @@ func apply(action: BattleAction) -> Array[BattleEvent]:
 	_fired.clear()
 	var u := state.units[action.unit_index]
 	var card := u.deck()[action.slot]
+	# Grit bought with the action: the same as calling focus() right before.
+	# Done first, so the Focus covers every roll of the action.
+	if action.use_grit and can_focus(action.unit_index):
+		_focus(u)
 	u.played_this_turn.append(card)
 	# +1 because cooldowns count down at the start of the owner's turn:
 	# cooldown 0 = usable again next turn, 1 = skips one turn, etc.
@@ -192,16 +198,10 @@ func apply(action: BattleAction) -> Array[BattleEvent]:
 	_attack_source = u if card.kind == BattleCard.Kind.ATTACK else null
 	_missed.clear()
 	_crits.clear()
-	_advantage = false
-	if action.use_grit and _attack_source != null and u.grit > 0 and not attacked_units.is_empty():
-		_advantage = true
-		gain_grit(u, -1)
-		var used := _event(BattleEvent.Type.GRIT_USED, u)
-		used.card = card
-		_emit(used)
+	_edges.clear()
 	for victim in attacked_units:
 		if victim.is_alive() and u.is_alive():
-			_roll_attack(u, victim, _advantage)
+			_roll_attack(u, victim)
 
 	if u.is_alive() and not state.is_over():
 		# The target is the center of the card's area (see PushEffect).
@@ -211,9 +211,11 @@ func apply(action: BattleAction) -> Array[BattleEvent]:
 		card.play(self, u, action.target)
 		action_target = saved_target
 	_attack_source = null
-	_advantage = false
 	_missed.clear()
 	_crits.clear()
+	_edges.clear()
+	# A Focus lasts one action, whether a roll used it or not.
+	_drop_edge(u, GritEdge.FOCUSED_ID)
 	_check_winner()
 	return state.battle_log.slice(mark)
 
@@ -224,8 +226,86 @@ func end_turn() -> Array[BattleEvent]:
 	var mark := state.battle_log.size()
 	if state.is_over():
 		return []
+	# Ending the turn Focused: the unused focus becomes a guard against the
+	# rolls made against this unit until its next turn.
+	var u := state.units[state.active_unit]
+	if u.is_alive() and u.has_status(GritEdge.FOCUSED_ID):
+		_fired.clear()
+		_drop_edge(u, GritEdge.FOCUSED_ID)
+		apply_status(u, u, GritEdge.make(GritEdge.Scope.GUARDED), 1)
 	_end_unit_turn()
 	return state.battle_log.slice(mark)
+
+
+# ------------------------------------------------------------------ grit
+
+## Can unit `unit_index` spend grit right now? Only on its own turn, with
+## grit left, and not while already Focused.
+func can_focus(unit_index: int) -> bool:
+	if state.is_over() or unit_index < 0 or unit_index != state.active_unit:
+		return false
+	var u := state.units[unit_index]
+	return u.is_alive() and u.grit > 0 and not u.has_status(GritEdge.FOCUSED_ID)
+
+
+## Spends 1 grit: the unit becomes FOCUSED (see GritEdge). Its next action
+## then has the edge on all its rolls; ending the turn instead turns the
+## focus into GUARDED. Returns the events ([] with an error if it can't).
+func focus(unit_index: int) -> Array[BattleEvent]:
+	var mark := state.battle_log.size()
+	if not can_focus(unit_index):
+		push_error("BattleRules: unit %d can't spend grit now." % unit_index)
+		return []
+	_fired.clear()
+	_focus(state.units[unit_index])
+	return state.battle_log.slice(mark)
+
+
+func _focus(u: BattleUnit) -> void:
+	gain_grit(u, -1)
+	_emit(_event(BattleEvent.Type.GRIT_USED, u))
+	apply_status(u, u, GritEdge.make(GritEdge.Scope.FOCUSED), 1)
+
+
+## Removes `u`'s edge with id `edge_id` (Focused / Guarded), if it has it.
+func _drop_edge(u: BattleUnit, edge_id: StringName) -> void:
+	var inst := u.get_status(edge_id)
+	if inst != null:
+		remove_status(u, inst)
+
+
+## Whose edge tilts a luck roll of `source` against `target`:
+##   1  the source's (it must be Focused): the better result for it counts;
+##  -1  the target's (Focused or Guarded): the worse result for the source;
+##   0  nobody's.
+## Both have one: the edge of the unit whose turn it is wins (if neither's
+## turn, the source's). The edge that loses isn't used up.
+## Public so previews (the HUD's odds) show the same tilt as the real roll.
+func edge_side(source: BattleUnit, target: BattleUnit) -> int:
+	var s := source != null and source.has_status(GritEdge.FOCUSED_ID)
+	var t := target != null and (target.has_status(GritEdge.FOCUSED_ID)
+		or target.has_status(GritEdge.GUARDED_ID))
+	if s and t:
+		var active := state.units[state.active_unit] if state.active_unit >= 0 else null
+		return -1 if target == active else 1
+	if s:
+		return 1
+	return -1 if t else 0
+
+
+## An edge tilted a roll: EDGE_USED (for the view), and a target's Guard is
+## used up (a Focus lasts the whole action, so it stays).
+func _use_edge(source: BattleUnit, target: BattleUnit, side: int) -> void:
+	var holder := source if side > 0 else target
+	var edge := holder.get_status(GritEdge.FOCUSED_ID)
+	if edge == null:
+		edge = holder.get_status(GritEdge.GUARDED_ID)
+	var ev := _event(BattleEvent.Type.EDGE_USED, holder)
+	ev.source = target if side > 0 else source
+	ev.status = edge.status
+	_emit(ev)
+	if (edge.status as GritEdge).scope == GritEdge.Scope.GUARDED:
+		remove_status(holder, edge)
 
 ## Resets the card budget and counts cooldowns down for `units`, then
 ## sends their TURN_STARTED events.
@@ -576,7 +656,7 @@ func damage(source: BattleUnit, target: BattleUnit, power: int, type: DamageEffe
 	var critical := false
 	if source != null and source == _attack_source:
 		if luck == Luck.EXPECTED:
-			amount = roundi(amount * CombatRules.expected_factor(source, target, _advantage))
+			amount = roundi(amount * CombatRules.expected_factor(source, target, _edges.get(target, 0)))
 		elif _crits.has(target):
 			amount = roundi(amount * CombatRules.crit_damage(source))
 			critical = true
@@ -598,15 +678,18 @@ func gain_grit(unit: BattleUnit, amount: int) -> void:
 	unit.grit = new_grit
 	_emit(ev)
 
-## Rolls one attack on one victim (ROLL mode only): miss / hit / crit,
-## twice with `advantage` (grit), keeping the better result.
-## A final miss -> MISSED, and the attacker gains 1 grit (olive branch).
-func _roll_attack(attacker: BattleUnit, victim: BattleUnit, advantage: bool) -> void:
+## Rolls one attack on one victim: miss / hit / crit, tilted by grit edges
+## (see edge_side()). EXPECTED mode doesn't roll, but still records the
+## edge (for damage()'s expected value) and uses up a Guard, like a roll.
+## A miss -> MISSED, and the attacker gains 1 grit (olive branch).
+func _roll_attack(attacker: BattleUnit, victim: BattleUnit) -> void:
+	var side := edge_side(attacker, victim)
+	_edges[victim] = side
+	if side != 0:
+		_use_edge(attacker, victim, side)
 	if luck == Luck.EXPECTED:
 		return
-	var result := _roll_once(attacker, victim)
-	if advantage:
-		result = maxi(result, _roll_once(attacker, victim))
+	var result := _roll_with_edge(attacker, victim, side)
 	if result == ROLL_MISS:
 		_missed[victim] = true
 		var missed := _event(BattleEvent.Type.MISSED, victim)
@@ -617,10 +700,25 @@ func _roll_attack(attacker: BattleUnit, victim: BattleUnit, advantage: bool) -> 
 	elif result == ROLL_CRIT:
 		_crits[victim] = true
 
-## Results of one roll, ordered worst to best (advantage keeps the max).
-const ROLL_MISS := 0
-const ROLL_HIT := 1
-const ROLL_CRIT := 2
+## BattleContext: one luck roll of `source` against `target` outside an
+## attack (traps, status effects...). See BattleContext.roll_luck().
+func roll_luck(source: BattleUnit, target: BattleUnit) -> int:
+	var side := edge_side(source, target)
+	if side != 0:
+		_use_edge(source, target, side)
+	if luck == Luck.EXPECTED:
+		return ROLL_HIT  # no rolls in AI simulations
+	return _roll_with_edge(source, target, side)
+
+
+## One roll, or two with an edge: the better result for the source if the
+## edge is its own (side 1), the worse if it's the target's (side -1).
+func _roll_with_edge(source: BattleUnit, target: BattleUnit, side: int) -> int:
+	var result := _roll_once(source, target)
+	if side != 0:
+		var again := _roll_once(source, target)
+		result = maxi(result, again) if side > 0 else mini(result, again)
+	return result
 
 ## One roll: miss? if not, crit? (always two random numbers, so a roll
 ## takes the same RNG steps whatever it gives: replays stay aligned).

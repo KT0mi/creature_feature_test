@@ -33,7 +33,6 @@ var _busy := false            # animating / enemy turn: no player input
 var _selected_unit := -1      # index in rules.state.units
 var _selected_slot := -1      # deck slot of the chosen card
 var _hover_cell := Vector2i(-1, -1)
-var _use_grit := false        # spend 1 grit on the next attack (advantage)
 
 @export var camera_speed := 300.0
 @onready var camera: Camera2D = $Camera2D
@@ -67,7 +66,7 @@ func _ready() -> void:
 	layer.add_child(hud)
 	hud.card_pressed.connect(_on_card_pressed)
 	hud.end_turn_pressed.connect(_on_end_turn)
-	hud.grit_toggled.connect(func(on): _use_grit = on; _refresh_hint())
+	hud.grit_pressed.connect(_on_grit_pressed)
 	hud.rematch_pressed.connect(func(): BattleScene.open(get_tree(), genomes_a, genomes_b, battle_seed + 1))
 	hud.back_pressed.connect(func(): get_tree().change_scene_to_file(LAB_PATH))
 	
@@ -172,8 +171,24 @@ func _enemy_turn() -> void:
 			await _play(rules.apply(action))
 	if not rules.state.is_over():
 		await get_tree().create_timer(0.25).timeout
+		# Grit before ending the turn = Guarded until its next turn.
+		if ai.wants_guard(rules, rules.state.active_unit):
+			await _play(rules.focus(rules.state.active_unit))
 		await _play(rules.end_turn())
 	_next()
+
+
+## "Use grit": the active creature spends 1 grit and becomes Focused. Its
+## next card uses the focus; ending the turn turns it into Guarded.
+func _on_grit_pressed() -> void:
+	if _busy or rules.state.active_team != PLAYER_TEAM:
+		return
+	if not rules.can_focus(rules.state.active_unit):
+		return
+	_busy = true
+	await _play(rules.focus(rules.state.active_unit))
+	_busy = false
+	_refresh_ui()
 
 
 func _on_end_turn() -> void:
@@ -207,6 +222,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_clear_card()
 			KEY_SPACE, KEY_ENTER:
 				_on_end_turn()
+			KEY_G:
+				_on_grit_pressed()
 			_:
 				if event.keycode >= KEY_1 and event.keycode <= KEY_9:
 					_on_card_pressed(event.keycode - KEY_1)
@@ -273,10 +290,6 @@ func _on_card_pressed(slot: int) -> void:
 
 
 func _play_action(action: BattleAction) -> void:
-	var card := rules.state.units[action.unit_index].deck()[action.slot]
-	action.use_grit = _use_grit and card.kind == BattleCard.Kind.ATTACK
-	if action.use_grit:
-		hud.set_grit_on(false)  # one attack per grit: switch it back off
 	_selected_slot = -1
 	_busy = true
 	board.clear_marks()
@@ -340,7 +353,9 @@ func _refresh_ui() -> void:
 		% [_turn_order_text(8), _team_build(0), _team_build(1)])
 	hud.set_end_turn_enabled(mine and not _busy)
 	if active != null:
-		hud.set_grit(active.grit if mine else 0, CombatRules.MAX_GRIT)
+		var focused := mine and active.has_status(GritEdge.FOCUSED_ID)
+		hud.set_grit(active.grit if mine else 0, CombatRules.MAX_GRIT, focused,
+			mine and not _busy and rules.can_focus(s.active_unit))
 	_refresh_cards()
 	_refresh_marks()
 	_refresh_unit_info()
@@ -378,12 +393,13 @@ func _odds_text() -> String:
 		if victims.is_empty():
 			return ""
 		victim = victims[0]
-	# Odds of the actual results (crit counted out of all rolls), with
-	# advantage if grit is switched on and the unit has some.
-	var advantage := _use_grit and user.grit > 0
-	var odds := CombatRules.outcome_odds(user, victim, advantage)
+	# Odds of the actual results (crit counted out of all rolls), tilted by
+	# grit edges exactly like the real roll (user Focused / victim Guarded).
+	var edge := rules.edge_side(user, victim)
+	var odds := CombatRules.outcome_odds(user, victim, edge)
+	var note := " (Focused)" if edge > 0 else (" (target Guarded)" if edge < 0 else "")
 	return "  -  Hit %d%%, Crit %d%% (x%.1f)%s" % [roundi(100 * (1.0 - odds.miss)), roundi(100 * odds.crit),
-		CombatRules.crit_damage(user), " with grit" if advantage else ""]
+		CombatRules.crit_damage(user), note]
 
 
 
@@ -560,6 +576,10 @@ func _play(events: Array[BattleEvent]) -> void:
 				await _wait(0.25)
 			BattleEvent.Type.GRIT_USED:
 				_float(view, "Grit!", Color(0.6, 0.9, 1.0))
+				await _wait(0.25)
+			BattleEvent.Type.EDGE_USED:
+				# The edge tilted a roll: show whose ("Focused!" / "Guarded!").
+				_float(view, "%s!" % ev.status.name, Color(0.6, 0.9, 1.0))
 				await _wait(0.25)
 			BattleEvent.Type.GRIT_CHANGED:
 				_float(view, "%+d grit" % ev.amount, Color(0.6, 0.9, 1.0))

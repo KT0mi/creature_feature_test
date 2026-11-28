@@ -7,8 +7,8 @@ signal card_pressed(slot: int)
 signal end_turn_pressed
 signal rematch_pressed
 signal back_pressed
-## The "use grit on a miss" toggle changed.
-signal grit_toggled(on: bool)
+## The "Use grit" button was pressed (spend 1 grit: become Focused).
+signal grit_pressed
 
 var _turn_label: Label
 var _initiative_label: Label
@@ -17,7 +17,7 @@ var _log: RichTextLabel
 var _cards_box: HBoxContainer
 var _budget_label: Label
 var _end_turn: Button
-var _grit_toggle: CheckButton
+var _grit_button: Button
 var _result_panel: PanelContainer
 var _result_label: Label
 var _hint: Label
@@ -59,14 +59,18 @@ func _ready() -> void:
 	_cards_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_cards_box.add_theme_constant_override("separation", 8)
 	bottom.add_child(_cards_box)
-	# Grit: re-roll this turn's missed attacks (only spent on a miss).
-	_grit_toggle = CheckButton.new()
-	_grit_toggle.text = "Grit on\nnext attack"
-	_grit_toggle.button_pressed = false
-	_grit_toggle.tooltip_text = "Spend 1 grit: every victim of your next attack is rolled twice and the better result counts (crit > hit > miss). Spent even if it misses."
-	_grit_toggle.focus_mode = Control.FOCUS_NONE
-	_grit_toggle.toggled.connect(func(on): grit_toggled.emit(on))
-	bottom.add_child(_grit_toggle)
+	# Grit: spend 1 to become Focused; what comes next decides its use.
+	_grit_button = Button.new()
+	_grit_button.text = "Use grit\n(G)"
+	_grit_button.tooltip_text = ("Spend 1 grit: your creature becomes FOCUSED.\n"
+		+ "Play a card next: every luck roll of that action (attack victims, traps on the way) "
+		+ "is rolled twice, the best result for you counts.\n"
+		+ "End your turn instead: it becomes GUARDED, and the next roll against it until your "
+		+ "next turn is rolled twice, the worst for the attacker counts.\n"
+		+ "On a tie, the edge of the creature whose turn it is wins.")
+	_grit_button.focus_mode = Control.FOCUS_NONE  # G is handled by the scene
+	_grit_button.pressed.connect(func(): grit_pressed.emit())
+	bottom.add_child(_grit_button)
 	_end_turn = Button.new()
 	_end_turn.text = "End turn\n(Space)"
 	_end_turn.custom_minimum_size = Vector2(120, 0)
@@ -155,17 +159,12 @@ func add_log(line: String) -> void:
 	_log.append_text(line + "\n")
 
 
-## Shows the acting unit's grit on the toggle, e.g. "Use grit (1/2)".
-func set_grit(grit: int, max_grit: int) -> void:
-	_grit_toggle.text = "Grit on\nnext attack (%d/%d)" % [grit, max_grit]
-	_grit_toggle.disabled = grit == 0
-	if grit == 0:
-		set_grit_on(false)
-
-
-## Turns the toggle on/off from code (emits grit_toggled if it changes).
-func set_grit_on(on: bool) -> void:
-	_grit_toggle.button_pressed = on
+## Shows the acting unit's grit on the button, e.g. "Use grit (1/3)".
+## `focused`: it already spent grit for its next action (shown, disabled).
+## `usable`: the button can be pressed now.
+func set_grit(grit: int, max_grit: int, focused: bool, usable: bool) -> void:
+	_grit_button.text = ("Focused!\n(%d/%d)" if focused else "Use grit (G)\n(%d/%d)") % [grit, max_grit]
+	_grit_button.disabled = not usable
 
 
 func set_end_turn_enabled(on: bool) -> void:

@@ -9,10 +9,11 @@ var unit_index: int
 ## Index into the unit's profile.battle_cards.
 var slot: int
 var target: Vector2i
-## Attacks: spend 1 grit for ADVANTAGE (each victim rolled twice, the
-## better result counts). Spent whether the attack then hits or not;
-## ignored if the user has no grit, the card isn't an attack, or it has no
-## victims. Not part of what makes an action legal.
+## Spend 1 grit right before this action: the same as calling
+## BattleRules.focus() first (the user is Focused for this action, see
+## GritEdge). Works with any card. Ignored if the user can't spend grit
+## (none left, already Focused). Not part of what makes an action legal.
+## Handy for the AI, which tries actions with and without it.
 var use_grit: bool = false
 
 
