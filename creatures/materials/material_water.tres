@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CreatureMaterial" format=3 uid="uid://gpr4iu15ncww"]
+
+[ext_resource type="Script" uid="uid://d0bubnr5hmfmy" path="res://core/creature_material.gd" id="1_osbh3"]
+[ext_resource type="Script" uid="uid://de7qplmr6rrvn" path="res://core/creature_palette.gd" id="1_sutqc"]
+[ext_resource type="Shader" uid="uid://yd77vvmfbo08" path="res://assets/shaders/material_water.gdshader" id="2_rfguo"]
+
+[sub_resource type="Resource" id="Resource_njpgp"]
+script = ExtResource("1_sutqc")
+id = &"water"
+display_name = "Water"
+ramp = PackedColorArray(0.09019608, 0.07058824, 0.2627451, 1, 0.21000475, 0.26596278, 0.6654875, 1, 0.20388493, 0.53539354, 0.7261357, 1, 0.38706148, 0.8499284, 0.91154665, 1)
+metadata/_custom_type_script = "uid://de7qplmr6rrvn"
+
+[resource]
+script = ExtResource("1_osbh3")
+id = &"water"
+display_name = "Water"
+palette = SubResource("Resource_njpgp")
+override_outline = true
+outline_color = Color(0.08878555, 0.06978957, 0.2646058, 1)
+rim_light = true
+rim_color = Color(0.3882353, 0.8509804, 0.9098039, 1)
+rim_override_alpha = true
+rim_direction = Vector2i(-1, 0)
+rim_min_tone = 1
+shader = ExtResource("2_rfguo")
+metadata/_custom_type_script = "uid://d0bubnr5hmfmy"
