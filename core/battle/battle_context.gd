@@ -73,6 +73,21 @@ func damage(_source: BattleUnit, _target: BattleUnit, _power: int, _type: Damage
 func gain_grit(_unit: BattleUnit, _amount: int) -> void:
 	_todo("gain_grit")
 
+## Results of a luck roll, ordered worst to best for the roller.
+const ROLL_MISS := 0
+const ROLL_HIT := 1
+const ROLL_CRIT := 2
+
+## One luck roll of `source` against `target` outside an attack, e.g. a
+## trap (source = who placed it) against the unit stepping in:
+##   ROLL_MISS  dodged it;  ROLL_HIT  normal;  ROLL_CRIT  hits hard
+##   (x CombatRules.crit_damage(source) is the usual meaning).
+## Uses the normal odds (CombatRules.miss_chance / crit_chance) and grit
+## edges: a Focused unit walking into a trap, or a Guarded one, gets the
+## result worse for the trap. In AI simulations it always returns ROLL_HIT.
+func roll_luck(_source: BattleUnit, _target: BattleUnit) -> int:
+	return _todo("roll_luck")
+
 
 ## True if the attack being played right now MISSED `unit` (its effects
 ## then skip that unit). Always false outside an attack.

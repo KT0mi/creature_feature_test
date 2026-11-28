@@ -29,10 +29,11 @@ enum Type {
 	STEPPED,         ## unit entered cell `to` from `from` (one per cell walked
 					 ## or pushed). `forced` = pushed, not its own move
 	MISSED,          ## `source`'s attack missed `unit` (nothing happens to it)
-	GRIT_USED,       ## `unit` spent 1 grit on its attack: every victim is
-					 ## rolled twice, the better result counts
+	GRIT_USED,       ## `unit` spent 1 grit: it becomes Focused (GritEdge)
 	GRIT_CHANGED,    ## `unit` gained (amount > 0) or spent (< 0) grit
 	BATTLE_ENDED,    ## 'amount' = winning team (-2 = draw)
+	EDGE_USED,       ## `unit`'s grit edge (`status`: Focused / Guarded)
+					 ## tilted a luck roll against / by `source`
 }
 
 var type: Type
@@ -81,6 +82,9 @@ func describe() -> String:
 			return "%s %s %+d" % [Type.keys()[type], who, amount]
 		Type.CARD_PLAYED, Type.REACTED:
 			return "%s %s %s" % [Type.keys()[type], who, card.id if card else &"?"]
+		Type.EDGE_USED:
+			return "%s %s %s vs %s" % [Type.keys()[type], who, status.id if status else &"?",
+				source.label() if source else "-"]
 		Type.STATUS_APPLIED, Type.STATUS_EXPIRED:
 			var where := who if unit else "cell %s" % to
 			return "%s %s %s" % [Type.keys()[type], where, status.id if status else &"?"]

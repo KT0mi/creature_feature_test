@@ -1,0 +1,9 @@
+[gd_scene format=3 uid="uid://bnv682oxbhc22"]
+
+[ext_resource type="Script" uid="uid://cff1oo2caxtp" path="res://core/battle/view/grit_button.gd" id="1_5lkf0"]
+
+[node name="GritButton" type="Button" unique_id=2071524656]
+offset_right = 8.0
+offset_bottom = 8.0
+script = ExtResource("1_5lkf0")
+metadata/_custom_type_script = "uid://cff1oo2caxtp"
