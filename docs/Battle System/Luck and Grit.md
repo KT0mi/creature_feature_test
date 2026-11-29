@@ -1,7 +1,7 @@
 ---
 tags: [battle-system]
 created: 2026-11-21
-status: implemented (grit as advantage: branch claude/grit-advantage)
+status: implemented (grit edges: branches claude/luck-and-grit-generalization, claude/battle-ui)
 ---
 # Luck and Grit
 
@@ -13,33 +13,38 @@ Every attack rolls **per victim**, after the `ATTACKED` reactions:
 2. If it hits: **crit?** The attack's damage × the attacker's crit multiplier (1.5 by default). `DAMAGED` with `critical = true`.
 
 Build tilts the odds towards the lighter creature (`CombatRules`, tunable):
-| | Formula | Cap |
-|---|---|---|
-| Miss | 5% + 1% per build point the attacker is **heavier** than the victim | 50% |
-| Crit | 5% + 1% per build point the attacker is **lighter** than the victim | 50% |
-| Crit damage | 1.5× | min 1× |
+| | Formula | Build cap | Total cap |
+|---|---|---|---|
+| Miss | 5% + 1% per build point the attacker is **heavier** than the victim | 50% | `max_miss_chance` (90%) |
+| Crit | 5% + 1% per build point the attacker is **lighter** than the victim | 50% | `max_crit_chance` (80%) |
+| Crit damage | 1.5× | | min 1× |
 
-Statuses (and attributes) change them with the **Luck** fields on `StatusEffect`: `miss_chance`, `crit_chance`, `crit_damage` (added; e.g. Blind: miss +0.2, crit damage +0.5).
+Statuses (and attributes) add to them with the **Luck** fields on `StatusEffect`: the attacker's `miss_chance`, `crit_chance`, `crit_damage` (e.g. Blind) and the victim's `incoming_miss_chance`, `incoming_crit_chance` (e.g. Flying). The build part is capped first, then the statuses are added and the total is capped.
 
 All rolls use the battle's seeded RNG, so replays stay exact.
 
-## Grit (advantage)
+## Grit (edges)
 - 0–3 per creature (`CombatRules.MAX_GRIT`), starts at 0.
-- **Use before an attack** (`BattleAction.use_grit`): 1 grit is spent **up front, whatever happens**: a gamble. Every victim of that attack is rolled **twice** and the **better** result counts: crit > hit > miss. So a hit on the first roll and a crit on the second = a crit. One grit covers the whole attack (all victims of an area attack). Not spent if the attack has no victims. Events `GRIT_USED`, `GRIT_CHANGED`.
-- Odds with advantage (per victim), from one roll's miss *m* and crit *c* (= (1 − m) × crit chance):
-  - miss = m², crit = 1 − (1 − c)², hit = the rest.
-  - e.g. 50% miss / 20% crit chance → 25% miss, 19% crit (measured over 1000 rolls: 25% / 19%).
-- **Olive branch:** every final miss gives the attacker +1 grit (also after a grit roll that still missed).
+- **One verb:** `BattleRules.focus()` (the flame button, or **G**) spends 1 grit and makes the creature **Focused** (`GritEdge` status). What it does next decides the use:
+  - **plays a card:** every luck roll of that action is rolled twice and the result **best for it** counts (all victims of an area attack, traps stepped on during a move). The Focus is removed when the action ends, used or not: a gamble.
+  - **ends its turn Focused:** it becomes **Guarded** until its next turn start: the next roll made **against** it is rolled twice and the result **worst for the attacker** counts. Used up by that roll.
+  - **Both sides of a roll have an edge:** the creature **whose turn it is** wins; the other edge isn't used up.
+- **Limits:** at most **1 grit per turn** (`BattleUnit.grit_used_this_turn`), so a creature can't focus an attack and also end the turn Guarded.
+- Odds with an edge, from one roll's miss *m* and crit *c* (= (1 − m) × crit chance):
+  - own edge: miss = m², crit = 1 − (1 − c)²; target's edge: miss = 1 − (1 − m)², crit = c².
+  - e.g. 50% miss → 25% Focused, 75% against a Guarded target (measured over 3000 rolls each).
+- **Olive branch:** a missed attack gives the attacker +1 grit, **unless it was Focused** (grit spent on an attack that still misses isn't refunded).
+- **Traps and other statuses** roll with `BattleContext.roll_luck(source, target)` (`ROLL_MISS` / `ROLL_HIT` / `ROLL_CRIT`), and edges apply to them too.
+- `BattleAction.use_grit` = focus right before that action (used by the AI). Events `GRIT_USED`, `GRIT_CHANGED`, `EDGE_USED`.
 - **Cards:** `GainGritEffect` (amount, to self or to the target).
-- **Battle scene:** the toggle "Grit on next attack (n/max)" (off by default) applies to the next attack, then switches itself off; the hint shows the odds with grit when it's on.
-- **AI:** tries every attack with and without grit, and values each banked grit at `BattleAI.GRIT_VALUE` (2 HP), so it spends grit only when the expected gain is bigger (e.g. at high miss chances).
+- **AI:** tries every action with and without grit (values banked grit at `BattleAI.GRIT_VALUE`, 2 HP), and ends its turn Guarded when an enemy is within 3 cells and it has 2+ grit or is below half HP (`wants_guard`).
 
 ## AI
-The AI simulates options on clones; a clone has the same RNG position, so real rolls would let it foresee them. Simulations run in **EXPECTED** luck mode: no rolls, every attack hits, damage × expected value `hit + crit × mult` (with the advantage odds if grit is used; the grit is spent in the simulation too).
+The AI simulates options on clones; a clone has the same RNG position, so real rolls would let it foresee them. Simulations run in **EXPECTED** luck mode: no rolls, every attack hits, damage × expected value `hit + crit × mult` (with the edge odds; grit is spent and Guards are used up in the simulation too).
 
 ## Battle scene
-- Hovering a target shows **Hit % / Crit % (×mult)** in the hint.
-- Floating "Miss", "−N CRIT!", "Grit! (advantage)", "±1 grit"; grit in the unit info and on the toggle.
+- Hovering a target shows **Hit % / Crit % (×mult)** in the hint, "(Focused)" / "(target Guarded)" when an edge applies.
+- Floating "Miss", "−N CRIT!", "Grit!", "Focused!" / "Guarded!" (an edge tilted a roll), "±1 grit"; grit in the creature info and in the flame button.
 
 ## First results (500 battles, seed 1)
 | | Higher build wins | Lower build wins, diff 21–40 | diff 41+ |

@@ -1,26 +1,58 @@
-##Battle scene interface
+## Battle scene interface. Layout (1080 x 768 viewport, see the mockup):
+##
+##   TOP BAR (48 px)   [▼ Creature Info]  ●─●─●─●─●─●─●─●  [Battle Log ▼]
+##                     dropdown (I)       turn queue        dropdown (L)
+##                                   Turn 3 - YOU
+##
+##                              (board)
+##
+##                              hint line
+##   BOTTOM     [ MOVE hand ]    grit flame (G)    [ ATTACK hand ]
+##                               End turn (Space)
+##
+## Everything is drawn with placeholders until art is set in `skin`
+## (BattleUISkin); "docs/Battle System/Battle UI Assets.md" lists the pieces
+## and sizes.
+## The scene talks to it only through the set_* functions and signals.
 class_name BattleHUD
 extends Control
 
-#Passes slot index
+## A card was clicked; passes its deck slot.
 signal card_pressed(slot: int)
 signal end_turn_pressed
 signal rematch_pressed
 signal back_pressed
-## The "Use grit" button was pressed (spend 1 grit: become Focused).
+## The grit flame was clicked (spend 1 grit: become Focused).
 signal grit_pressed
 
+## Layout, in screen pixels.
+const BAR_HEIGHT := 48
+const TAB_WIDTH := 240
+const QUEUE_WIDTH := 480
+const HAND_WIDTH := 400
+const HAND_HEIGHT := 220  # title + lifted card room + card + bottom margin
+const HAND_MARGIN := 40   # from the screen's side
+const END_TURN_SIZE := Vector2(140, 44)
+## Placeholder bar color (mockup grey) and its bottom edge.
+const BAR_COLOR := Color(0.5, 0.5, 0.5)
+const BAR_EDGE := Color(0.1, 0.1, 0.1)
+
+## The art; null or empty slots = placeholders. Set before adding to the tree.
+var skin: BattleUISkin
+
+var _bar: Panel
+var _queue: TurnQueue
 var _turn_label: Label
-var _initiative_label: Label
-var _unit_info: RichTextLabel
-var _log: RichTextLabel
-var _cards_box: HBoxContainer
+var _info: DropdownPanel
+var _log: DropdownPanel
+var _move_hand: CardHand
+var _attack_hand: CardHand
+var _flame: GritFlame
 var _budget_label: Label
 var _end_turn: Button
-var _grit_button: Button
+var _hint: Label
 var _result_panel: PanelContainer
 var _result_label: Label
-var _hint: Label
 
 
 func _init() -> void:
@@ -29,58 +61,99 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	_turn_label = _label(Vector2(12, 8), 20)
-	_initiative_label = _label(Vector2(12, 36), 14)
-	# Hint line just above the card bar, centered.
-	_hint = _label(Vector2.ZERO, 14)
-	_anchor(_hint, Vector4(0.5, 1, 0.5, 1), Vector4(-320, -160, 320, -138))
-	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if skin == null:
+		skin = BattleUISkin.new()  # all placeholders
+	if skin.font:
+		theme = Theme.new()
+		theme.default_font = skin.font
+	_build_top_bar()
+	_build_bottom()
+	_build_result_panel()
+	_layout()
+	get_viewport().size_changed.connect(_layout)
 
-	_unit_info = _rich(Rect2(12, 84, 270, 230))  # below the 2-line turn info
-	_log = _rich(Rect2(0, 0, 0, 0))
-	_anchor(_log, Vector4(1, 0, 1, 0), Vector4(-312, 8, -12, 238))
-	_log.scroll_following = true
 
-	# Bottom bar: cards, budget, end turn.
-	var bottom := HBoxContainer.new()
-	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bottom.offset_top = -130
-	bottom.offset_bottom = -10
-	bottom.offset_left = 12
-	bottom.offset_right = -12
-	bottom.add_theme_constant_override("separation", 10)
-	add_child(bottom)
+# ------------------------------------------------------------------ build
+
+func _build_top_bar() -> void:
+	_bar = Panel.new()
+	_bar.mouse_filter = Control.MOUSE_FILTER_STOP
+	if skin.top_bar:
+		_bar.add_theme_stylebox_override("panel", skin.top_bar)
+	else:
+		var style := StyleBoxFlat.new()
+		style.bg_color = BAR_COLOR
+		style.border_color = BAR_EDGE
+		style.border_width_bottom = 2
+		_bar.add_theme_stylebox_override("panel", style)
+	add_child(_bar)
+
+	_queue = TurnQueue.new()
+	_queue.skin = skin
+	add_child(_queue)
+
+	# "Turn 3 - YOU" just under the queue; the build details on hover.
+	_turn_label = Label.new()
+	_turn_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_turn_label.add_theme_font_size_override("font_size", 14)
+	_turn_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_turn_label.add_theme_constant_override("outline_size", 4)
+	_turn_label.mouse_filter = Control.MOUSE_FILTER_PASS  # for its tooltip
+	add_child(_turn_label)
+
+	_info = DropdownPanel.new("Creature Info", false)
+	_info.skin = skin
+	_info.apply_skin()
+	add_child(_info)
+	_log = DropdownPanel.new("Battle Log", true)
+	_log.skin = skin
+	_log.apply_skin()
+	add_child(_log)
+
+
+func _build_bottom() -> void:
+	_move_hand = CardHand.new()
+	_move_hand.skin = skin
+	_move_hand.card_pressed.connect(func(slot): card_pressed.emit(slot))
+	add_child(_move_hand)
+	_attack_hand = CardHand.new()
+	_attack_hand.skin = skin
+	_attack_hand.card_pressed.connect(func(slot): card_pressed.emit(slot))
+	add_child(_attack_hand)
+
+	_flame = GritFlame.new()
+	_flame.skin = skin
+	_flame.pressed.connect(func(): grit_pressed.emit())
+	add_child(_flame)
+
 	_budget_label = Label.new()
-	_budget_label.custom_minimum_size = Vector2(110, 0)
-	_budget_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_budget_label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	bottom.add_child(_budget_label)
-	_cards_box = HBoxContainer.new()
-	_cards_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_cards_box.add_theme_constant_override("separation", 8)
-	bottom.add_child(_cards_box)
-	# Grit: spend 1 to become Focused; what comes next decides its use.
-	_grit_button = Button.new()
-	_grit_button.text = "Use grit\n(G)"
-	_grit_button.tooltip_text = ("Spend 1 grit: your creature becomes FOCUSED.\n"
-		+ "Play a card next: every luck roll of that action (attack victims, traps on the way) "
-		+ "is rolled twice, the best result for you counts.\n"
-		+ "End your turn instead: it becomes GUARDED, and the next roll against it until your "
-		+ "next turn is rolled twice, the worst for the attacker counts.\n"
-		+ "On a tie, the edge of the creature whose turn it is wins.")
-	_grit_button.focus_mode = Control.FOCUS_NONE  # G is handled by the scene
-	_grit_button.pressed.connect(func(): grit_pressed.emit())
-	bottom.add_child(_grit_button)
-	_end_turn = Button.new()
-	_end_turn.text = "End turn\n(Space)"
-	_end_turn.custom_minimum_size = Vector2(120, 0)
-	_end_turn.focus_mode = Control.FOCUS_NONE  # Space is handled by the scene
-	_end_turn.pressed.connect(func(): end_turn_pressed.emit())
-	bottom.add_child(_end_turn)
+	_budget_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_budget_label.add_theme_font_size_override("font_size", 12)
+	_budget_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_budget_label.add_theme_constant_override("outline_size", 4)
+	add_child(_budget_label)
 
-	# Result panel (hidden until the end).
+	_end_turn = Button.new()
+	_end_turn.text = "End Turn"
+	_end_turn.tooltip_text = "End your turn (Space). Ending it Focused makes you Guarded."
+	_end_turn.focus_mode = Control.FOCUS_NONE  # Space is handled by the scene
+	_end_turn.add_theme_font_size_override("font_size", 18)
+	_end_turn.pressed.connect(func(): end_turn_pressed.emit())
+	add_child(_end_turn)
+
+	_hint = Label.new()
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.add_theme_font_size_override("font_size", 14)
+	_hint.add_theme_color_override("font_outline_color", Color.BLACK)
+	_hint.add_theme_constant_override("outline_size", 4)
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_hint)
+
+
+func _build_result_panel() -> void:
 	_result_panel = PanelContainer.new()
-	_anchor(_result_panel, Vector4(0.5, 0.5, 0.5, 0.5), Vector4(-160, -70, 160, 70))
+	if skin.panel:
+		_result_panel.add_theme_stylebox_override("panel", skin.panel)
 	var box := VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	_result_label = Label.new()
@@ -101,50 +174,60 @@ func _ready() -> void:
 	add_child(_result_panel)
 
 
+## Places everything from the screen size (all positions whole pixels).
+func _layout() -> void:
+	var screen := get_viewport_rect().size
+	var mid := floorf(screen.x / 2.0)
+	_bar.position = Vector2.ZERO
+	_bar.size = Vector2(screen.x, BAR_HEIGHT)
+	_info.place(Rect2(8, 0, TAB_WIDTH, BAR_HEIGHT), BAR_HEIGHT, screen.x)
+	_log.place(Rect2(screen.x - TAB_WIDTH - 8, 0, TAB_WIDTH, BAR_HEIGHT), BAR_HEIGHT, screen.x)
+	_queue.position = Vector2(mid - QUEUE_WIDTH / 2, 0)
+	_queue.size = Vector2(QUEUE_WIDTH, BAR_HEIGHT)
+	_turn_label.position = Vector2(mid - 200, BAR_HEIGHT + 2)
+	_turn_label.size = Vector2(400, 20)
 
-## Anchors (left, top, right, bottom as fractions of the screen) and pixel
-## offsets from those anchors. (Setting `position` on an anchored control
-## doesn't place it relative to its anchors.)
-func _anchor(c: Control, anchors: Vector4, offsets: Vector4) -> void:
-	c.anchor_left = anchors.x
-	c.anchor_top = anchors.y
-	c.anchor_right = anchors.z
-	c.anchor_bottom = anchors.w
-	c.offset_left = offsets.x
-	c.offset_top = offsets.y
-	c.offset_right = offsets.z
-	c.offset_bottom = offsets.w
+	# Bottom: the two hands at the sides, the grit flame and End Turn between.
+	var hand_top := screen.y - HAND_HEIGHT
+	_move_hand.position = Vector2(HAND_MARGIN, hand_top)
+	_move_hand.size = Vector2(HAND_WIDTH, HAND_HEIGHT)
+	_attack_hand.position = Vector2(screen.x - HAND_MARGIN - HAND_WIDTH, hand_top)
+	_attack_hand.size = Vector2(HAND_WIDTH, HAND_HEIGHT)
+	_end_turn.size = END_TURN_SIZE
+	_end_turn.position = Vector2(mid - END_TURN_SIZE.x / 2, screen.y - END_TURN_SIZE.y - 10)
+	_flame.position = Vector2(mid - GritFlame.SIZE.x / 2, _end_turn.position.y - GritFlame.SIZE.y - 8)
+	_budget_label.position = Vector2(mid - 80, _flame.position.y - 20)
+	_budget_label.size = Vector2(160, 18)
+	_hint.position = Vector2(mid - 320, hand_top - 26)
+	_hint.size = Vector2(640, 20)
+
+	_result_panel.size = Vector2(320, 140)
+	_result_panel.position = (screen - _result_panel.size) / 2.0
 
 
-func _label(pos: Vector2, size: int) -> Label:
-	var l := Label.new()
-	l.position = pos
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_outline_color", Color.BLACK)
-	l.add_theme_constant_override("outline_size", 4)
-	add_child(l)
-	return l
-
-
-func _rich(rect: Rect2) -> RichTextLabel:
-	var r := RichTextLabel.new()
-	r.position = rect.position
-	r.size = rect.size
-	r.bbcode_enabled = true
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	r.add_theme_font_size_override("normal_font_size", 13)
-	r.add_theme_color_override("default_color", Color(1, 1, 1, 0.9))
-	r.add_theme_constant_override("outline_size", 3)
-	r.add_theme_color_override("font_outline_color", Color.BLACK)
-	add_child(r)
-	return r
+## I / L open and close the dropdowns (other keys belong to the scene).
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_I:
+			_info.toggle()
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_L:
+			_log.toggle()
+			get_viewport().set_input_as_handled()
 
 
 # ------------------------------------------------------------- updates
 
+## `text`: "Turn 3 - YOU" under the queue; `initiative`: details on hover.
 func set_turn(text: String, initiative: String) -> void:
 	_turn_label.text = text
-	_initiative_label.text = initiative
+	_turn_label.tooltip_text = initiative
+
+
+## The turn queue markers, the current turn first. Entries:
+##   { "mine": bool, "letter": String, "tip": String }
+func set_turn_queue(entries: Array) -> void:
+	_queue.set_entries(entries)
 
 
 func set_hint(text: String) -> void:
@@ -152,45 +235,36 @@ func set_hint(text: String) -> void:
 
 
 func set_unit_info(bbcode: String) -> void:
-	_unit_info.text = bbcode
+	_info.text_label.text = bbcode
 
 
 func add_log(line: String) -> void:
-	_log.append_text(line + "\n")
+	_log.text_label.append_text(line + "\n")
 
 
-## Shows the acting unit's grit on the button, e.g. "Use grit (1/3)".
-## `focused`: it already spent grit for its next action (shown, disabled).
-## `usable`: the button can be pressed now.
+## The grit flame: `focused` = grit already spent for the next action,
+## `usable` = it can be clicked now.
 func set_grit(grit: int, max_grit: int, focused: bool, usable: bool) -> void:
-	_grit_button.text = ("Focused!\n(%d/%d)" if focused else "Use grit (G)\n(%d/%d)") % [grit, max_grit]
-	_grit_button.disabled = not usable
+	_flame.set_state(grit, max_grit, focused, usable)
 
 
 func set_end_turn_enabled(on: bool) -> void:
 	_end_turn.disabled = not on
 
 
-## One button per deck slot. `cards` entries:
-##   { "name", "kind", "summary", "cooldown" (turns left), "playable",
-##     "selected" }
-func set_cards(cards: Array, budget: String) -> void:
+## The active creature's deck, split into the two hands. `cards` entries:
+##   { "slot", "name", "move" (bool), "kind", "summary",
+##     "cooldown" (turns left), "playable", "selected" }
+## `budget`: one line about the card budget ("1/2 cards, attack ready").
+## `attack_used`: the turn's attack is spent (shown on the attack hand).
+func set_cards(cards: Array, budget: String, attack_used := false) -> void:
+	var moves := cards.filter(func(c): return c.get("move", false))
+	var attacks := cards.filter(func(c): return not c.get("move", false))
+	_move_hand.set_cards(moves)
+	_attack_hand.set_cards(attacks)
+	_move_hand.set_title("Move" if not moves.is_empty() else "")
+	_attack_hand.set_title(("Attack - used" if attack_used else "Attack") if not attacks.is_empty() else "")
 	_budget_label.text = budget
-	for child in _cards_box.get_children():
-		child.queue_free()
-	for i in cards.size():
-		var c: Dictionary = cards[i]
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(130, 0)
-		b.toggle_mode = true
-		b.button_pressed = c.selected
-		var state := "ready" if c.cooldown <= 0 else "cooldown %d" % c.cooldown
-		b.text = "%d. %s\n[%s]\n%s" % [i + 1, c.name, c.kind, state]
-		b.tooltip_text = c.summary
-		b.disabled = not c.playable
-		b.focus_mode = Control.FOCUS_NONE  # Space must not press the last clicked card
-		b.pressed.connect(func(): card_pressed.emit(i))
-		_cards_box.add_child(b)
 
 
 func show_result(text: String) -> void:

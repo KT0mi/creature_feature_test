@@ -15,7 +15,11 @@ const PUSH_STEP_TIME := 0.08
 
 
 ## Where the board's top corner goes on screen.
-@export var board_origin := Vector2(540, 200)
+## Top corner of the board. y 150 keeps the whole board between the top
+## bar (48 px) and the card hands at the bottom.
+@export var board_origin := Vector2(540, 150)
+## The battle UI's art (BattleUISkin); empty = placeholders.
+@export var ui_skin: BattleUISkin
 
 ## Set by open() before the scene enters the tree. Empty = random match-up.
 var genomes_a: Array[Genome] = []
@@ -63,6 +67,7 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	hud = BattleHUD.new()
+	hud.skin = ui_skin
 	layer.add_child(hud)
 	hud.card_pressed.connect(_on_card_pressed)
 	hud.end_turn_pressed.connect(_on_end_turn)
@@ -348,9 +353,10 @@ func _refresh_ui() -> void:
 	var active: BattleUnit = s.units[s.active_unit] if s.active_unit != -1 else null
 	var who := active.label() if active else "?"
 	var short := " [%s]" % _short_label(s.active_unit) if s.units.size() > 2 and active else ""
-	hud.set_turn("Turn %d - %s (%s)%s" % [s.turns_taken + 1, who, "you" if mine else "enemy", short],
-		"Next: %s\nBuild: you %d, enemy %d (lower build = shorter wait between turns)"
-		% [_turn_order_text(8), _team_build(0), _team_build(1)])
+	hud.set_turn("Turn %d - %s%s" % [s.turns_taken + 1, "YOU" if mine else "ENEMY", short],
+		"%s\nNext: %s\nBuild: you %d, enemy %d (lower build = shorter wait between turns)"
+		% [who, _turn_order_text(8), _team_build(0), _team_build(1)])
+	hud.set_turn_queue(_turn_queue_entries(8))
 	hud.set_end_turn_enabled(mine and not _busy)
 	if active != null:
 		var focused := mine and active.has_status(GritEdge.FOCUSED_ID)
@@ -413,6 +419,22 @@ func _turn_order_text(count: int) -> String:
 	return " > ".join(names)
 
 
+## The next `count` turns for the HUD's turn queue (current turn first):
+## whose they are, a letter when a side has several creatures, a tooltip.
+func _turn_queue_entries(count: int) -> Array:
+	var out := []
+	var several := rules.state.units.size() > 2
+	for i in rules.turn_order(count):
+		var u := rules.state.units[i]
+		var label := _short_label(i)
+		out.append({
+			"mine": u.team == PLAYER_TEAM,
+			"letter": label.right(1) if several else "",
+			"tip": "%s (%s)" % [u.label(), "you" if u.team == PLAYER_TEAM else "enemy"],
+		})
+	return out
+
+
 func _short_label(index: int) -> String:
 	var u := rules.state.units[index]
 	var mine := u.team == PLAYER_TEAM
@@ -449,17 +471,19 @@ func _refresh_cards() -> void:
 		# Stored cooldowns include +1 (they tick at the start of the turn).
 		var left: int = u.cooldowns.get(slot, 0) - 1
 		cards.append({
+			"slot": slot,
+			"move": card.kind == BattleCard.Kind.MOVE,
 			"name": card.name if card.name != "" else String(card.id),
-			"kind": "%s%s" % ["MOVE" if card.kind == BattleCard.Kind.MOVE else "ATK",
-				", area" if card.area.size() > 1 else ""],
+			"kind": "%s%s" % ["Move" if card.kind == BattleCard.Kind.MOVE else "Attack",
+				", area" if card.area.size() > 1 and card.kind == BattleCard.Kind.ATTACK else ""],
 			"summary": card.summary(),
 			"cooldown": left if not u.is_slot_ready(slot) else 0,
 			"playable": playable.has(slot),
 			"selected": slot == _selected_slot,
 		})
 	var attacks := u.played_this_turn.filter(func(c): return c.kind == BattleCard.Kind.ATTACK).size()
-	hud.set_cards(cards, "Cards %d/%d\nAttack %s" % [u.played_this_turn.size(),
-		CombatRules.MAX_CARDS_PER_TURN, "used" if attacks >= CombatRules.MAX_ATTACKS_PER_TURN else "ready"])
+	hud.set_cards(cards, "Cards %d/%d" % [u.played_this_turn.size(), CombatRules.MAX_CARDS_PER_TURN],
+		attacks >= CombatRules.MAX_ATTACKS_PER_TURN)
 
 
 ## Highlights: the selected card's targets, plus what hovering a target
