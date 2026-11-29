@@ -240,12 +240,13 @@ func end_turn() -> Array[BattleEvent]:
 # ------------------------------------------------------------------ grit
 
 ## Can unit `unit_index` spend grit right now? Only on its own turn, with
-## grit left, and not while already Focused.
+## grit left, and at most once per turn (so never while already Focused).
 func can_focus(unit_index: int) -> bool:
 	if state.is_over() or unit_index < 0 or unit_index != state.active_unit:
 		return false
 	var u := state.units[unit_index]
-	return u.is_alive() and u.grit > 0 and not u.has_status(GritEdge.FOCUSED_ID)
+	return u.is_alive() and u.grit > 0 and not u.grit_used_this_turn \
+		and not u.has_status(GritEdge.FOCUSED_ID)
 
 
 ## Spends 1 grit: the unit becomes FOCUSED (see GritEdge). Its next action
@@ -262,6 +263,7 @@ func focus(unit_index: int) -> Array[BattleEvent]:
 
 
 func _focus(u: BattleUnit) -> void:
+	u.grit_used_this_turn = true
 	gain_grit(u, -1)
 	_emit(_event(BattleEvent.Type.GRIT_USED, u))
 	apply_status(u, u, GritEdge.make(GritEdge.Scope.FOCUSED), 1)
@@ -312,6 +314,7 @@ func _use_edge(source: BattleUnit, target: BattleUnit, side: int) -> void:
 func _start_turn_for(units: Array[BattleUnit]) -> void:
 	for u in units:
 		u.played_this_turn.clear()
+		u.grit_used_this_turn = false
 		for slot in u.cooldowns.keys():
 			u.cooldowns[slot] = maxi(0, u.cooldowns[slot] - 1)
 	for u in units:
@@ -681,7 +684,8 @@ func gain_grit(unit: BattleUnit, amount: int) -> void:
 ## Rolls one attack on one victim: miss / hit / crit, tilted by grit edges
 ## (see edge_side()). EXPECTED mode doesn't roll, but still records the
 ## edge (for damage()'s expected value) and uses up a Guard, like a roll.
-## A miss -> MISSED, and the attacker gains 1 grit (olive branch).
+## A miss -> MISSED, and the attacker gains 1 grit (olive branch), unless it
+## was Focused: grit spent on an attack that still misses isn't refunded.
 func _roll_attack(attacker: BattleUnit, victim: BattleUnit) -> void:
 	var side := edge_side(attacker, victim)
 	_edges[victim] = side
@@ -696,7 +700,8 @@ func _roll_attack(attacker: BattleUnit, victim: BattleUnit) -> void:
 		missed.source = attacker
 		missed.to = victim.position
 		_emit(missed)
-		gain_grit(attacker, 1)
+		if not attacker.has_status(GritEdge.FOCUSED_ID):
+			gain_grit(attacker, 1)
 	elif result == ROLL_CRIT:
 		_crits[victim] = true
 
