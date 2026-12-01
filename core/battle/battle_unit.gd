@@ -20,8 +20,11 @@ var hp: int = 0
 ## played again. Missing or 0 = ready. Per SLOT, not per card id, so two
 ## copies of the same card cool down independently.
 var cooldowns: Dictionary = {}
-## Grit: re-rolls for missed attacks (0..CombatRules.MAX_GRIT).
+## Grit (0..CombatRules.MAX_GRIT): spent to become Focused (see GritEdge).
 var grit: int = CombatRules.START_GRIT
+## Grit already spent this turn: at most ONE per turn (reset at the start
+## of the unit's turn).
+var grit_used_this_turn: bool = false
 ## Statuses, attributes and armed reactions currently on this unit.
 var statuses: Array[StatusInstance] = []
 ## Cards played this turn, to enforce the 2-card budget (max 1 attack).

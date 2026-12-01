@@ -112,6 +112,7 @@ func clone() -> BattleState:
 		c.facing = u.facing
 		c.hp = u.hp
 		c.grit = u.grit
+		c.grit_used_this_turn = u.grit_used_this_turn
 		c.cooldowns = u.cooldowns.duplicate()
 		c.played_this_turn = u.played_this_turn.duplicate()
 		copy.units.append(c)

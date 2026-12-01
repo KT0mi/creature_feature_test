@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="BattleUISkin" format=3 uid="uid://dqi8r02nm8dfb"]
+
+[ext_resource type="Script" uid="uid://c2j40uf8tge6a" path="res://core/battle/view/ui/battle_ui_skin.gd" id="1_2mdax"]
+
+[resource]
+script = ExtResource("1_2mdax")
+metadata/_custom_type_script = "uid://c2j40uf8tge6a"
