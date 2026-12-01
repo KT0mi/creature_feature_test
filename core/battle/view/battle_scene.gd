@@ -356,10 +356,11 @@ func _refresh_ui() -> void:
 		% [who, _turn_order_text(8), _team_build(0), _team_build(1)])
 	hud.set_turn_queue(_turn_queue_entries(8))
 	hud.set_end_turn_enabled(mine and not _busy)
-	if active != null:
-		var focused := mine and active.has_status(GritEdge.FOCUSED_ID)
-		hud.set_grit(active.grit if mine else 0, CombatRules.MAX_GRIT, focused,
-			mine and not _busy and rules.can_focus(s.active_unit))
+	var flame_unit := _flame_unit()
+	if flame_unit != null:
+		hud.set_grit(flame_unit.grit, CombatRules.MAX_GRIT, flame_unit.has_status(GritEdge.FOCUSED_ID),
+			mine and not _busy and flame_unit == active and rules.can_focus(s.active_unit),
+			flame_unit.grit_used_this_turn)
 	_refresh_cards()
 	_refresh_marks()
 	_refresh_unit_info()
@@ -415,6 +416,22 @@ func _turn_order_text(count: int) -> String:
 	for i in rules.turn_order(count):
 		names.append(_short_label(i))
 	return " > ".join(names)
+
+## The creature whose grit the grit button shows: the active one on your
+## turn, else your creature that acts next (so the flame doesn't jump to
+## the enemy's grit during its turn).
+func _flame_unit() -> BattleUnit:
+	var s := rules.state
+	if s.active_unit != -1 and s.units[s.active_unit].team == PLAYER_TEAM:
+		return s.units[s.active_unit]
+	for i in rules.turn_order(8):
+		if s.units[i].team == PLAYER_TEAM:
+			return s.units[i]
+	for u in s.units:
+		if u.team == PLAYER_TEAM and u.is_alive():
+			return u
+	return null
+
 
 ## The next `count` turns for the HUD's turn queue (current turn first):
 ## whose they are, a letter when a side has several creatures, a tooltip.
@@ -597,6 +614,8 @@ func _play(events: Array[BattleEvent]) -> void:
 				await _wait(0.25)
 			BattleEvent.Type.GRIT_USED:
 				_float(view, "Grit!", Color(0.6, 0.9, 1.0))
+				if ev.unit == _flame_unit():
+					hud.grit_spent()  # the grit button's circle breaks
 				await _wait(0.25)
 			BattleEvent.Type.EDGE_USED:
 				# The edge tilted a roll: show whose ("Focused!" / "Guarded!").
@@ -604,6 +623,15 @@ func _play(events: Array[BattleEvent]) -> void:
 				await _wait(0.25)
 			BattleEvent.Type.GRIT_CHANGED:
 				_float(view, "%+d grit" % ev.amount, Color(0.6, 0.9, 1.0))
+				if ev.amount > 0 and ev.unit == _flame_unit():
+					# One burst per point: the flame steps up one level each.
+					for i in ev.amount:
+						hud.grit_gained()
+			BattleEvent.Type.TURN_STARTED:
+				# Your creature's turn: grit can be used again, the circle mends
+				# (the button only plays it if the circle was broken).
+				if ev.unit == _flame_unit():
+					hud.grit_ready()
 			BattleEvent.Type.HP_LOST:
 				_float(view, "-%d" % ev.amount, Color(0.8, 0.4, 1.0))
 				await view.show_damage(ev.amount).finished

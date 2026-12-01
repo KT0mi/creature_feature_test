@@ -1,7 +1,14 @@
 [gd_resource type="Resource" script_class="BattleUISkin" format=3 uid="uid://dqi8r02nm8dfb"]
 
 [ext_resource type="Script" uid="uid://c2j40uf8tge6a" path="res://core/battle/view/ui/battle_ui_skin.gd" id="1_2mdax"]
+[ext_resource type="Texture2D" uid="uid://c5w2vbfrdbnwd" path="res://assets/ui/grit_flame/outline.png" id="2_outline"]
+[ext_resource type="Texture2D" uid="uid://c0l0bgs0y8sit" path="res://assets/ui/grit_flame/flame_1.png" id="3_flame1"]
+[ext_resource type="Texture2D" uid="uid://hrhvisw6kids" path="res://assets/ui/grit_flame/flame_2.png" id="4_flame2"]
+[ext_resource type="Texture2D" uid="uid://bmd2gr3d2hf1k" path="res://assets/ui/grit_flame/grit_gain.png" id="5_gain"]
 
 [resource]
 script = ExtResource("1_2mdax")
+flame_outline = ExtResource("2_outline")
+flame_levels = Array[Texture2D]([ExtResource("3_flame1"), ExtResource("4_flame2")])
+flame_gain = ExtResource("5_gain")
 metadata/_custom_type_script = "uid://c2j40uf8tge6a"

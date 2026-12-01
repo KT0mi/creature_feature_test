@@ -35,10 +35,27 @@ extends Resource
 @export var card_selected: Texture2D
 
 @export_group("Grit flame")
-## The flame, empty and full (64 x 80 each, same outline). The full one is
-## revealed from the bottom up, one step per grit point.
-@export var flame_empty: Texture2D
-@export var flame_full: Texture2D
+## The grit button (GritFlame). Every texture is one square frame (e.g.
+## 144 x 144) or a horizontal STRIP of square frames (frame count = width /
+## height), all frames the same size, played at `flame_fps`.
+## The black circle, always drawn (one frame).
+@export var flame_outline: Texture2D
+## The circle while the mouse is over a usable button (one frame).
+@export var flame_outline_hover: Texture2D
+## The circle after grit was used this turn (one frame). Empty = the last
+## frame of `flame_break`.
+@export var flame_outline_broken: Texture2D
+## Looping flame for each grit count: [0] = 1 grit, [1] = 2 grit, ... A
+## count with no strip yet uses the highest one there is.
+@export var flame_levels: Array[Texture2D] = []
+## One-shot strips: a grit gained (drawn over the flame); the circle
+## breaking when grit is used; the circle mending at the start of the
+## turn when grit can be used again (both drawn instead of the circle).
+@export var flame_gain: Texture2D
+@export var flame_break: Texture2D
+@export var flame_mend: Texture2D
+## Frames per second of every flame animation (the .ase uses 100 ms).
+@export var flame_fps: float = 10.0
 
 @export_group("Font")
 ## Font for all the battle UI text (a pixel font at its native size looks
