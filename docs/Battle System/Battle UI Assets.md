@@ -7,16 +7,19 @@ status: layout implemented with placeholders (branch claude/battle-ui); art to d
 
 Back to [[Battle View]]. What art the battle UI needs, at what size, and where it plugs in. Until a piece exists, the UI draws a placeholder for it in code, so pieces can be made and tested one at a time.
 
-## Pixel density
-- The game renders at **1080 × 768** (`display/window/size/viewport_*`) and scales up by whole numbers (`stretch/scale_mode = integer`), with nearest filtering.
-- The battle camera is at **zoom 1**: one creature pixel = one screen pixel. The UI is drawn at the **same density**, so **every size below is the size to draw at, 1:1** (no ×2 upscaling). A 112 × 160 card is drawn on a 112 × 160 canvas.
-- If you'd rather draw the UI chunkier than the creatures (e.g. 2× pixels), draw at half size and export at 2× with nearest scaling, so the files still have the sizes below.
+## Pixel density and screen size
+- The game renders at **960 × 540** (`display/window/size/viewport_*`) and scales up by **whole numbers** only (`stretch/mode = viewport`, `scale_mode = integer`), with nearest filtering: **2× on 1080p, 4× on 4K**, every art pixel the same size.
+- `stretch/aspect = expand`: a screen of another shape shows a bit more of the game instead of black bars: a 20:9 phone at 2× is 1200 × 540, a 16:10 monitor 960 × 600. Layouts must follow the real size (`get_viewport_rect()`, `size_changed`): the HUD and the board do.
+- **Desktop**: starts **fullscreen** (`window/size/mode = 3`), because a window with a title bar can't be a full 1920 × 1080 on a 1080p monitor and would drop to 1×. **F11 / Alt+Enter** (action `toggle_fullscreen`, autoload `Settings`) switch to a window of the biggest whole multiple of 960 × 540 that fits the monitor, and back. **Android**: always fullscreen, landscape either way up (`window/handheld/orientation = 4`); turn on Immersive Mode in the Android export preset.
+- **From the editor**: Godot runs the game **embedded in the Game tab** by default, where it can't go fullscreen or grow: turn off "Embed Game on Next Play" in the Game tab to test this (or run an export).
+- The camera is at zoom 1: one creature pixel = one game pixel, and the UI is drawn at the same density: **every size below is the size to draw at, 1:1** (a 112 × 160 card on a 112 × 160 canvas). At 2× it shows as 224 × 320 on a 1080p screen.
+- **Board tiles**: `BattleScene.cell_size`, now **80 × 40** (the isometric diamond's box): that fits maps up to about 7 × 7 between the top bar and the cards. Draw tile art at that size.
 - Import settings: Godot's defaults for this project already use nearest filtering. Keep mipmaps off.
 
 ## Where the art goes
 A **`BattleUISkin`** resource (`core/battle/view/ui/battle_ui_skin.gd`) holds every slot. Create one (FileSystem → New Resource → BattleUISkin), fill the slots you have art for, and set it on the **BattleScene** node's `ui_skin` export. Empty slots stay placeholders.
 
-## Layout (1080 × 768)
+## Layout (960 × 540; wider or taller screens add room at the sides / middle)
 ```
 y 0   ┌────────────────────────────────────────────────────────────┐
       │ ▼ Creature Info     ●──●──●──●──●──●──●──●     Battle Log ▼ │  top bar, 48 tall

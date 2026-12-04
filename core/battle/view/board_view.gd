@@ -151,11 +151,13 @@ func _draw_cell(cell: Vector2i) -> void:
 	if t == null:
 		return
 	var c := cell_center(cell)
+	# The marks below were drawn for 166 px wide cells: scale them with it.
+	var k := cell_size.x / 166.0
 	match t.ground:
 		TerrainDef.Ground.WALL:
 			# A low block: the cell's diamond raised, with two darker sides.
-			var lift := Vector2(0, -14)
-			var d := _inset(cell, 10.0)
+			var lift := Vector2(0, -roundf(14 * k))
+			var d := _inset(cell, 10.0 * k)
 			draw_colored_polygon(PackedVector2Array([d[3], d[2], d[2] + lift, d[3] + lift]), base.darkened(0.3))
 			draw_colored_polygon(PackedVector2Array([d[2], d[1], d[1] + lift, d[2] + lift]), base.darkened(0.45))
 			var top := PackedVector2Array()
@@ -164,20 +166,20 @@ func _draw_cell(cell: Vector2i) -> void:
 			draw_colored_polygon(top, base.lightened(0.25))
 		TerrainDef.Ground.HOLE:
 			# A pit: a darker inner diamond with a lighter rim at the back.
-			draw_colored_polygon(_inset(cell, 8.0), Color(0, 0, 0, 0.8))
-			var d := _inset(cell, 8.0)
+			draw_colored_polygon(_inset(cell, 8.0 * k), Color(0, 0, 0, 0.8))
+			var d := _inset(cell, 8.0 * k)
 			draw_polyline(PackedVector2Array([d[3], d[0], d[1]]), base.lightened(0.3), 2.0)
 	if t.hides_occupant:
 		# Grass tufts: little V shapes.
 		for o in [Vector2(-34, -4), Vector2(-8, -14), Vector2(20, -2), Vector2(-14, 12), Vector2(36, 8), Vector2(8, 16)]:
-			var p: Vector2 = c + o
-			draw_polyline(PackedVector2Array([p + Vector2(-5, -9), p, p + Vector2(5, -9)]), base.lightened(0.35), 2.0)
+			var p: Vector2 = (c + o * k).floor()
+			draw_polyline(PackedVector2Array([p + Vector2(-5, -9) * k, p, p + Vector2(5, -9) * k]), base.lightened(0.35), maxf(1.0, 2.0 * k))
 	elif t.ground == TerrainDef.Ground.OPEN and t.has_behaviour():
 		# Something lives here (brambles): little thorny crosses.
 		for o in [Vector2(-30, -2), Vector2(0, -14), Vector2(28, 0), Vector2(0, 14)]:
-			var p: Vector2 = c + o
-			draw_line(p + Vector2(-5, -4), p + Vector2(5, 4), base.lightened(0.4), 2.0)
-			draw_line(p + Vector2(-5, 4), p + Vector2(5, -4), base.lightened(0.4), 2.0)
+			var p: Vector2 = (c + o * k).floor()
+			draw_line(p + Vector2(-5, -4) * k, p + Vector2(5, 4) * k, base.lightened(0.4), maxf(1.0, 2.0 * k))
+			draw_line(p + Vector2(-5, 4) * k, p + Vector2(5, -4) * k, base.lightened(0.4), maxf(1.0, 2.0 * k))
 
 
 func _outline(cell: Vector2i, color: Color, width: float) -> void:
