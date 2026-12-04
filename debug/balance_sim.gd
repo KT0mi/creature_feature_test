@@ -101,6 +101,10 @@ func _run() -> void:
 		rules.start()
 		var first := rules.state.first_team
 		var ai := BattleAI.new(_mode, _seed * 31 + i)
+		# Both teams are played by this AI: each tracks the other's hidden
+		# creatures from the start cells on.
+		ai.watch(rules, 0)
+		ai.watch(rules, 1)
 		while not rules.state.is_over():
 			ai.play_turn(rules)
 		results.append({
@@ -114,6 +118,7 @@ func _run() -> void:
 			"turns": _turn_counts(rules.state),
 			"luck": _luck_counts(rules.state),
 			"map": String(map.id) if map else "(plain 5x5)",
+			"hiding": _hiding_counts(rules.state, ai),
 		})
 	_report(results, Time.get_ticks_msec() - started)
 	quit()
@@ -323,6 +328,7 @@ func _report(results: Array, ms: int) -> void:
 		return status.name if status != null else "")
 	if _map_choice != "":
 		_print_maps(results)
+		_print_hiding(results)
 	if _random_materials:
 		# Which attribute each material gives, next to its win rate.
 		_print_table("MATERIALS", _presence_rates(results, "materials"), func(id):
@@ -330,6 +336,38 @@ func _report(results: Array, ms: int) -> void:
 			if mat == null:
 				return ""
 			return "attribute: %s" % (mat.attribute.id if mat.attribute != null else "none"))
+
+
+## Hiding in one battle: AI decisions made with an enemy hidden, the
+## candidate cells / worlds / simulations they used (BattleAI.stats), and
+## REVEALED / BUMPED events.
+func _hiding_counts(state: BattleState, ai: BattleAI) -> Dictionary:
+	var out := ai.stats.duplicate()
+	out["reveals"] = 0
+	out["bumps"] = 0
+	for ev in state.battle_log:
+		if ev.type == BattleEvent.Type.REVEALED:
+			out.reveals += 1
+		elif ev.type == BattleEvent.Type.BUMPED:
+			out.bumps += 1
+	return out
+
+
+## How much hiding happens, and what the AI's guessing costs.
+func _print_hiding(results: Array) -> void:
+	var t := {"hidden_decisions": 0, "candidates": 0, "worlds": 0, "sims": 0, "reveals": 0, "bumps": 0}
+	for r in results:
+		for k in t:
+			t[k] += r.hiding.get(k, 0)
+	var n := maxf(results.size(), 1)
+	var d := maxf(t.hidden_decisions, 1)
+	print("")
+	print("HIDING (tall grass):")
+	print("  AI decisions with an enemy hidden: %.1f per battle" % (t.hidden_decisions / n))
+	print("  ...candidate cells %.1f, worlds %.1f on average" % [t.candidates / d, t.worlds / d])
+	print("  reveals %.2f, bumps %.2f per battle;  option simulations %.0f per battle"
+		% [t.reveals / n, t.bumps / n, t.sims / n])
+
 
 
 ## The map for battle `seed` (see --map), or null for the plain board.

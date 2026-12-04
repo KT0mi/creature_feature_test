@@ -29,7 +29,6 @@ static func from_genome(genome: Genome, registry: Node = null) -> CombatProfile:
 		push_warning("CombatProfile: attempted to get combat profile from invalid genome!")
 		return null
 	var profile := CombatProfile.new()
-	profile._add_default_cards()
 	profile._add_node(genome.root, false)
 	# The material's attribute (e.g. Slime).
 	if registry != null and genome.material != &"" and "materials" in registry:
@@ -45,6 +44,8 @@ static func from_genome(genome: Genome, registry: Node = null) -> CombatProfile:
 	profile.hp = maxi(profile.hp, 1)
 	#Check the need for adding backup cards and add them if so.
 	profile._check_for_backup()
+	#Add default cards; After backup so that default cards don't intervene with backup cards
+	profile._add_default_cards()
 	
 	return profile
 

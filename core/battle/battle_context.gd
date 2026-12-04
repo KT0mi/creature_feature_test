@@ -46,6 +46,12 @@ func is_free(cell: Vector2i) -> bool:
 func can_enter(_unit: BattleUnit, cell: Vector2i) -> bool:
 	return is_free(cell)
 
+## Like can_enter, but as `unit`'s team KNOWS the board: enemies it can't
+## see (hidden in tall grass) don't block. Card targets and path planning
+## use this, so nobody learns where a hidden creature is from which cells
+## they're allowed to move to; moving into one bumps it (see move()).
+func can_enter_seen(unit: BattleUnit, cell: Vector2i) -> bool:
+	return can_enter(unit, cell)
 
 ## Can `viewer_team` see `unit`? False for an enemy hidden in tall grass
 ## with none of the viewer's units close by (see BattleState.can_see).

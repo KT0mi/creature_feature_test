@@ -6,7 +6,7 @@ class_name BoardView
 extends Node2D
 
 ## Size of the rectangle one isometric cell (diamond) fits in.
-@export var cell_size := Vector2i(166, 83)
+@export var cell_size := Vector2i(132, 65)
 
 ## Optional tile art, cell_size big, with the diamond centered. Leave empty
 ## for placeholder diamonds drawn in code.

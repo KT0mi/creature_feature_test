@@ -34,6 +34,10 @@ enum Type {
 	BATTLE_ENDED,    ## 'amount' = winning team (-2 = draw)
 	FELL,            ## `unit` fell into the hole at `to` (lost Flying over
 					 ## it); collision damage and a MOVED out follow
+	REVEALED,        ## `unit` gave its hiding place away (attacked, or was
+					 ## bumped into): seen by all until it moves
+	BUMPED,          ## `unit` tried to move into `to`, where `source` was
+					 ## hiding: the move stops, `source` is REVEALED
 	EDGE_USED,       ## `unit`'s grit edge (`status`: Focused / Guarded)
 					 ## tilted a luck roll against / by `source`
 }
