@@ -19,6 +19,9 @@ const CARDS_DIR := "res://creatures/cards"
 const STATUSES_DIR := "res://creatures/statuses/"
 ## CreatureMaterial .tres files (Gold, Slime, Void...).
 const MATERIALS_DIR := "res://creatures/materials/"
+## Battle terrain (TerrainDef) and maps (BattleMap).
+const TERRAIN_DIR := "res://creatures/terrain/"
+const MAPS_DIR := "res://creatures/maps/"
 ## AttributeRecipe .tres files (attributes from conditions, e.g. Blind).
 const ATTRIBUTE_RECIPES_DIR := "res://creatures/recipes/attribute_recipes/"
 ## Name of the sub-folder (next to a part's .tres) that holds its patterns.
@@ -55,6 +58,11 @@ var statuses: Dictionary = {}
 var materials: Dictionary = {}
 ## Every AttributeRecipe, in file path order (deterministic).
 var attribute_recipes: Array[AttributeRecipe] = []
+## TerrainDef by id, and by its map symbol ("." -> plain...).
+var terrains: Dictionary = {}
+var terrain_by_symbol: Dictionary = {}
+## BattleMap by id.
+var maps: Dictionary = {}
 
 func _ready() -> void:
 	reload()
@@ -142,6 +150,8 @@ func reload() -> void:
 					push_warning("Attribute recipe %s: '%s' isn't marked permanent." % [path, res.attribute.id])
 				attribute_recipes.append(res)
 	
+	_load_terrain_and_maps()
+
 	var status_paths := _find_tres(STATUSES_DIR)
 	status_paths.sort()
 	for path in status_paths:
@@ -164,8 +174,73 @@ func reload() -> void:
 				recipes[k] = []
 			recipes[k].append(res)
 	
-	print("PartRegistry: %d parts, %d palettes, %d materials, %d cards, %d statuses, %d recipe pairs, patterns: %s."
-		% [parts.size(), palettes.size(), materials.size(), cards.size(), statuses.size(), recipes.size(), pattern_names])
+	print("PartRegistry: %d parts, %d palettes, %d materials, %d cards, %d statuses, %d terrains, %d maps, %d recipe pairs, patterns: %s."
+		% [parts.size(), palettes.size(), materials.size(), cards.size(), statuses.size(), terrains.size(),
+		maps.size(), recipes.size(), pattern_names])
+
+## Terrain first (maps are checked against it). Terrain needs a unique id
+## and a unique one-character symbol; maps are checked for unknown symbols
+## and bad spawns (reported, the map is still loaded).
+func _load_terrain_and_maps() -> void:
+	terrains.clear()
+	terrain_by_symbol.clear()
+	maps.clear()
+	var paths := _find_tres(TERRAIN_DIR)
+	paths.sort()
+	for path in paths:
+		var res := load(path)
+		if not res is TerrainDef:
+			continue
+		if res.id == &"" or terrains.has(res.id):
+			push_error("Terrain without id, or duplicate id '%s': %s" % [res.id, path])
+		elif res.symbol.length() != 1 or terrain_by_symbol.has(res.symbol):
+			push_error("Terrain '%s' needs a unique one-character symbol (got '%s'): %s" % [res.id, res.symbol, path])
+		else:
+			terrains[res.id] = res
+			terrain_by_symbol[res.symbol] = res
+	paths = _find_tres(MAPS_DIR)
+	paths.sort()
+	for path in paths:
+		var res := load(path)
+		if not res is BattleMap:
+			continue
+		if res.id == &"" or maps.has(res.id):
+			push_error("Map without id, or duplicate id '%s': %s" % [res.id, path])
+			continue
+		for problem in res.problems(terrain_by_symbol):
+			push_warning("Map '%s' %s (%s)" % [res.id, problem, path])
+		maps[res.id] = res
+
+
+## The terrain of `map`, row by row (what BattleRules.new_battle takes).
+## Unknown symbols become `plain` (or null if there's no plain terrain).
+func map_terrain(map: BattleMap) -> Array[TerrainDef]:
+	var out: Array[TerrainDef] = []
+	var size := map.size()
+	for y in size.y:
+		for x in size.x:
+			out.append(terrain_by_symbol.get(map.symbol_at(Vector2i(x, y)), terrain_by_symbol.get(".")))
+	return out
+
+
+## A map picked at random (by weight) with `seed`, or null if none.
+func random_map(seed: int) -> BattleMap:
+	var ids: Array = maps.keys()
+	ids.sort()  # same order every run, so the same seed picks the same map
+	var total := 0.0
+	for id in ids:
+		total += maxf(maps[id].weight, 0.0)
+	if ids.is_empty() or total <= 0.0:
+		return null
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var pick := rng.randf() * total
+	for id in ids:
+		pick -= maxf(maps[id].weight, 0.0)
+		if pick < 0.0:
+			return maps[id]
+	return maps[ids[-1]]
+
 
 ## CreatureMaterial by id, or null.
 func get_material(id: StringName) -> CreatureMaterial:

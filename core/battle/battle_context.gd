@@ -24,9 +24,33 @@ func is_enemy(a: BattleUnit, b: BattleUnit) -> bool:
 	return a != null and b != null and a.team != b.team
 
 
-## True if `cell` is on the board and nobody stands on it.
+## True if `cell` is on the board (the map's size; 5x5 without a map).
+func in_bounds(cell: Vector2i) -> bool:
+	return Grid.in_bounds(cell)
+
+
+## The terrain of `cell`, or null for plain ground.
+func terrain_at(_cell: Vector2i) -> TerrainDef:
+	return null
+
+
+## True if `cell` is on the board, nobody stands on it, and its terrain
+## isn't a wall (rock). Says nothing about holes: see can_enter().
 func is_free(cell: Vector2i) -> bool:
-	return Grid.in_bounds(cell) and unit_at(cell) == null
+	return in_bounds(cell) and unit_at(cell) == null
+
+
+## Can `unit` move into / stand on `cell`? Free (see is_free) and, for a
+## hole, only if the unit is airborne (Flying). Paths and movement cards
+## use this.
+func can_enter(_unit: BattleUnit, cell: Vector2i) -> bool:
+	return is_free(cell)
+
+
+## Can `viewer_team` see `unit`? False for an enemy hidden in tall grass
+## with none of the viewer's units close by (see BattleState.can_see).
+func can_see(_viewer_team: int, _unit: BattleUnit) -> bool:
+	return true
 
 
 # ------------------------------------------------------------------ actions

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="TerrainDef" format=3]
+
+[ext_resource type="Script" uid="uid://mumjxshqajr2" path="res://core/battle/terrain/terrain_def.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = &"hole"
+name = "Hole"
+description = "Can't be walked on: jump over it. Flying creatures cross it. Pushed into it, or falling in: double collision damage."
+symbol = "o"
+ground = 1
+collision_multiplier = 2.0
+hides_occupant = false
+color = Color(0.05, 0.04, 0.06, 1)
+

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="TerrainBrambles" format=3]
+
+[ext_resource type="Script" uid="uid://cdwfwie45cttx" path="res://creatures/terrain/brambles/terrain_brambles.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = &"brambles"
+name = "Brambles"
+description = "Thorny: 2 damage every time a creature steps into it on the ground."
+symbol = "b"
+ground = 0
+collision_multiplier = 1.0
+hides_occupant = false
+color = Color(0.42, 0.3, 0.18, 1)
+power = 2
+max_triggers_per_action = 99

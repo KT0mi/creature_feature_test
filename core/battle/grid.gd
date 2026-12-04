@@ -71,7 +71,11 @@ static func is_adjacent(a: Vector2i, b: Vector2i) -> bool:
 ## destination included, or [] if it can't get there. TELEPORT returns [to]
 ## (it uses no path, but the destination must still be free).
 ## `is_free` is a Callable(cell) -> bool saying whether a cell can be
-## entered. `facing` breaks ties between equally short WALK paths.
+## entered (on the board, nobody there, terrain that holds the unit: the
+## rules pass BattleRules.can_enter for the moving unit). WALK and DASH
+## need every cell of the path enterable; JUMP and TELEPORT only the
+## landing cell, so they clear holes, rocks and units in between.
+## `facing` breaks ties between equally short WALK paths.
 ##
 ## WALK only takes SHORTEST paths (each step brings it closer, so the
 ## number of steps = |dx| + |dy|): no detours, so a unit can't wander
@@ -81,7 +85,7 @@ static func is_adjacent(a: Vector2i, b: Vector2i) -> bool:
 static func find_path(from: Vector2i, to: Vector2i, mode: MoveMode, facing: Facing,
 		is_free: Callable) -> Array[Vector2i]:
 	var none: Array[Vector2i] = []
-	if from == to or not in_bounds(to) or not is_free.call(to):
+	if from == to or not is_free.call(to):
 		return none
 	match mode:
 		MoveMode.TELEPORT, MoveMode.JUMP:

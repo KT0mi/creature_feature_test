@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="TerrainDef" format=3]
+
+[ext_resource type="Script" uid="uid://mumjxshqajr2" path="res://core/battle/terrain/terrain_def.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = &"rock"
+name = "Rock"
+description = "A full-stop obstacle: nothing can enter it. A creature pushed into it takes collision damage, like at the board's edge."
+symbol = "#"
+ground = 2
+collision_multiplier = 1.0
+hides_occupant = false
+color = Color(0.18, 0.17, 0.16, 1)
+

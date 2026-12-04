@@ -27,6 +27,10 @@ var grit: int = CombatRules.START_GRIT
 var grit_used_this_turn: bool = false
 ## Statuses, attributes and armed reactions currently on this unit.
 var statuses: Array[StatusInstance] = []
+## Only in an AI's simulation (BattleAI): an enemy the AI can't see
+## (hidden in tall grass). unit_at() ignores it, so the simulation can't
+## target, block or bump into it.
+var absent: bool = false
 ## Cards played this turn, to enforce the 2-card budget (max 1 attack).
 var played_this_turn: Array[BattleCard] = []
 
@@ -58,6 +62,15 @@ func get_status(id: StringName) -> StatusInstance:
 
 func has_status(id: StringName) -> bool:
 	return get_status(id) != null
+
+
+## True while a status makes it airborne (Flying): it moves through the
+## air (see StatusEffect.airborne).
+func is_airborne() -> bool:
+	for s in statuses:
+		if s.status.airborne:
+			return true
+	return false
 
 
 ## True if an armed reaction is waiting to fire. The battle view shows this

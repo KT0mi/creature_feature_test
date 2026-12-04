@@ -13,7 +13,11 @@
 ##          --materials random: each creature gets a random material, or
 ##                              none, all equally likely (default: off, no
 ##                              creature has a material); adds a MATERIALS
-##                              table to the report.
+##                              table to the report,
+##          --map none|random|<id>: the board (default none: the plain 5x5
+##                              board). random = a map from
+##                              res://creatures/maps/ per battle (by
+##                              weight, from the seed); adds a MAPS table.
 ## The options MUST come after a lone `--`: Godot keeps everything before it
 ## for itself and silently ignores what it doesn't know. The script stops
 ## with an error if it finds its options there, or an option it doesn't know.
@@ -38,12 +42,15 @@ var _mode := BattleAI.Mode.GREEDY
 var _min_games := 5
 ## --materials random: give each creature a random material (or none).
 var _random_materials := false
+## --map: "" = no map (plain 5x5), "random", or a map id.
+var _map_choice := ""
 
 ## Every option this script knows, and whether it takes a value. Used to
 ## catch options passed without the `--` separator, and typos.
 const OPTIONS := {
 	"--battles": true, "--seed": true, "--ai": true, "--min-games": true,
 	"--luck": true, "--atb-base": true, "--atb-factor": true, "--materials": true,
+	"--map": true,
 }
 ## Shown in "no material" rows of the MATERIALS table.
 const NO_MATERIAL := "(none)"
@@ -85,7 +92,12 @@ func _run() -> void:
 			profiles.append(CombatProfile.from_genome(g, reg))
 		var a: Array[CombatProfile] = [profiles[0]]
 		var b: Array[CombatProfile] = [profiles[1]]
-		var rules := BattleRules.new_battle(a, b, _seed * 7919 + i)
+		var map := _pick_map(reg, _seed * 7919 + i)
+		var terrain: Array[TerrainDef] = []
+		if map:
+			terrain = reg.map_terrain(map)
+		var rules := BattleRules.new_battle(a, b, _seed * 7919 + i, PackedStringArray(),
+			PackedStringArray(), map, terrain)
 		rules.start()
 		var first := rules.state.first_team
 		var ai := BattleAI.new(_mode, _seed * 31 + i)
@@ -101,6 +113,7 @@ func _run() -> void:
 			"materials": [_material_ids(genomes[0]), _material_ids(genomes[1])],
 			"turns": _turn_counts(rules.state),
 			"luck": _luck_counts(rules.state),
+			"map": String(map.id) if map else "(plain 5x5)",
 		})
 	_report(results, Time.get_ticks_msec() - started)
 	quit()
@@ -168,6 +181,8 @@ func _read_args() -> void:
 				CombatRules.atb_build_factor = args[i + 1].to_float()
 			"--materials":
 				_random_materials = args[i + 1] == "random"
+			"--map":
+				_map_choice = "" if args[i + 1] == "none" else args[i + 1]
 
 
 ## From the battle log: turns started per team ([team 0, team 1]) and how
@@ -281,7 +296,8 @@ func _report(results: Array, ms: int) -> void:
 	print("")
 	print("=== Balance report: %d battles, AI %s, seed %d (%.1fs)%s ==="
 		% [results.size(), BattleAI.Mode.keys()[_mode].to_lower(), _seed, ms / 1000.0,
-		", random materials" if _random_materials else ""])
+		(", random materials" if _random_materials else "")
+		+ (", map %s" % _map_choice if _map_choice != "" else "")])
 	print("turn delay:                    %d + build x %.2f ticks"
 		% [CombatRules.atb_base_delay, CombatRules.atb_build_factor])
 	print("draws (no winner by round %d):  %d" % [CombatRules.MAX_ROUNDS, draws])
@@ -305,6 +321,8 @@ func _report(results: Array, ms: int) -> void:
 	_print_table("ATTRIBUTES", _presence_rates(results, "attributes"), func(id):
 		var status: StatusEffect = reg.statuses.get(StringName(id)) if "statuses" in reg else null
 		return status.name if status != null else "")
+	if _map_choice != "":
+		_print_maps(results)
 	if _random_materials:
 		# Which attribute each material gives, next to its win rate.
 		_print_table("MATERIALS", _presence_rates(results, "materials"), func(id):
@@ -312,6 +330,44 @@ func _report(results: Array, ms: int) -> void:
 			if mat == null:
 				return ""
 			return "attribute: %s" % (mat.attribute.id if mat.attribute != null else "none"))
+
+
+## The map for battle `seed` (see --map), or null for the plain board.
+func _pick_map(reg: Node, seed: int) -> BattleMap:
+	if _map_choice == "":
+		return null
+	if _map_choice == "random":
+		return reg.random_map(seed)
+	if not reg.maps.has(StringName(_map_choice)):
+		push_error("balance_sim: no map '%s' (maps: %s)" % [_map_choice, ", ".join(PackedStringArray(reg.maps.keys()))])
+		return null
+	return reg.maps[StringName(_map_choice)]
+
+
+## Per map: battles, first team's win rate, draws, average rounds. A map
+## that makes going first (or draws) much more likely stands out here.
+func _print_maps(results: Array) -> void:
+	var by_map := {}
+	for r in results:
+		var m: Dictionary = by_map.get(r.map, {"n": 0, "first": 0, "decided": 0, "draws": 0, "rounds": 0})
+		m.n += 1
+		m.rounds += r.rounds
+		if r.winner < 0:
+			m.draws += 1
+		else:
+			m.decided += 1
+			if r.winner == r.first:
+				m.first += 1
+		by_map[r.map] = m
+	print("")
+	print("MAPS:")
+	var names: Array = by_map.keys()
+	names.sort()
+	for name in names:
+		var m: Dictionary = by_map[name]
+		print("  %-16s %4d battles   first team wins %s   draws %d   avg rounds %.1f"
+			% [name, m.n, "%3.0f%%" % (100.0 * m.first / m.decided) if m.decided else " n/a",
+			m.draws, float(m.rounds) / m.n])
 
 
 ## How turns were shared: the lower-build side's share of all turns, and

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="BattleMap" format=3]
+
+[ext_resource type="Script" uid="uid://uaxi8wmxjcwr" path="res://core/battle/map/battle_map.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = &"meadow"
+name = "Meadow"
+biome = &"grassland"
+rows = PackedStringArray("..g..", ".gg..", ".....", "..gg.", "..g..")
+spawns_team_0 = Array[Vector2i]([Vector2i(0, 2), Vector2i(0, 1), Vector2i(0, 3)])
+spawns_team_1 = Array[Vector2i]([Vector2i(4, 2), Vector2i(4, 1), Vector2i(4, 3)])

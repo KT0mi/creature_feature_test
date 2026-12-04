@@ -86,7 +86,11 @@ enum Aim {
 ## Default: `pattern` rotated to the user's facing, kept on the board.
 ## Movement cards also need the cell to be free and, if the card has a
 ## MoveSelfEffect, a path to it for that effect's mode (e.g. a WALK can't
-## go through units; a DASH needs a free straight line).
+## go through units; a DASH needs a free straight line) and a cell the user
+## can stand on (BattleContext.can_enter: no rock, no hole unless Flying).
+## Movement cards WITHOUT a MoveSelfEffect (Turn, Rabbit's Paw...) don't
+## move the user, so their target may be anything on the board (e.g. turn
+## to face an adjacent enemy).
 func targets(ctx: BattleContext, user: BattleUnit) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	# A reaction with no pattern is played on its user (it just arms).
@@ -95,14 +99,13 @@ func targets(ctx: BattleContext, user: BattleUnit) -> Array[Vector2i]:
 		out.append(user.position)
 		return out
 	var move_effect := move_effect() if kind == Kind.MOVE else null
+	var enter := func(c: Vector2i) -> bool: return ctx.can_enter(user, c)
 	for offset in pattern:
 		var cell := user.position + Grid.rotate(offset, user.facing)
-		if not Grid.in_bounds(cell):
-			continue
-		if kind == Kind.MOVE and not ctx.is_free(cell):
+		if not ctx.in_bounds(cell):
 			continue
 		if move_effect != null and Grid.find_path(user.position, cell, move_effect.mode,
-				user.facing, ctx.is_free).is_empty():
+				user.facing, enter).is_empty():
 			continue
 		out.append(cell)
 	return out
@@ -162,7 +165,9 @@ func affected_cells(_ctx: BattleContext, user: BattleUnit, target: Vector2i) -> 
 	var out: Array[Vector2i] = []
 	for offset in area:
 		var cell := target + Grid.rotate(offset, dir)
-		if Grid.in_bounds(cell) and not out.has(cell):
+		# No battle (editor previews): the default 5x5 board.
+		var on_board := _ctx.in_bounds(cell) if _ctx != null else Grid.in_bounds(cell)
+		if on_board and not out.has(cell):
 			out.append(cell)
 	out.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 		var da := absi(a.x - target.x) + absi(a.y - target.y)
