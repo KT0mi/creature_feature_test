@@ -180,8 +180,12 @@ func _layout() -> void:
 	_attack_hand.size = Vector2(HAND_WIDTH, HAND_HEIGHT)
 	_end_turn.size = END_TURN_SIZE
 	_end_turn.position = Vector2(mid - END_TURN_SIZE.x / 2, screen.y - END_TURN_SIZE.y - 10)
-	_flame.position = Vector2(mid - GritFlame.SIZE.x / 2, _end_turn.position.y - GritFlame.SIZE.y - 8)
-	_budget_label.position = Vector2(mid - 80, _flame.position.y - 20)
+	# The flame frame has empty corners around its circle (HIT_RADIUS): the
+	# circle's bottom sits 8 px above End Turn, the budget line above it.
+	var flame_size := _flame.size
+	var circle_gap := flame_size.y * (0.5 - GritFlame.HIT_RADIUS)
+	_flame.position = Vector2(mid - flame_size.x / 2, _end_turn.position.y - flame_size.y + circle_gap - 8)
+	_budget_label.position = Vector2(mid - 80, _flame.position.y + circle_gap - 20)
 	_budget_label.size = Vector2(160, 18)
 	_hint.position = Vector2(mid - 320, hand_top - 26)
 	_hint.size = Vector2(640, 20)
@@ -226,11 +230,24 @@ func add_log(line: String) -> void:
 	_log.text_label.append_text(line + "\n")
 
 
-## Shows the acting unit's grit on the button, e.g. "Use grit (1/3)".
-## `focused`: it already spent grit for its next action (shown, disabled).
-## `usable`: the button can be pressed now.
-func set_grit(grit: int, max_grit: int, focused: bool, usable: bool) -> void:
-	_flame.set_state(grit, max_grit, focused, usable)
+## The grit button's steady state (see GritFlame): `focused` = grit spent
+## for the next action, `usable` = it can be clicked now, `spent` = grit
+## already used this turn (the circle shows broken).
+func set_grit(grit: int, max_grit: int, focused: bool, usable: bool, spent: bool) -> void:
+	_flame.set_state(grit, max_grit, focused, usable, spent)
+
+
+## Grit button transitions, for battle events of the creature it shows.
+func grit_gained() -> void:
+	_flame.play_gain()
+
+
+func grit_spent() -> void:
+	_flame.play_break()
+
+
+func grit_ready() -> void:
+	_flame.play_mend()
 
 
 func set_end_turn_enabled(on: bool) -> void:

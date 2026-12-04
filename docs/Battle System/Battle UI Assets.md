@@ -1,0 +1,79 @@
+---
+tags: [battle-system, ui, art]
+created: 2026-11-29
+status: layout implemented with placeholders (branch claude/battle-ui); art to do
+---
+# Battle UI Assets
+
+Back to [[Battle View]]. What art the battle UI needs, at what size, and where it plugs in. Until a piece exists, the UI draws a placeholder for it in code, so pieces can be made and tested one at a time.
+
+## Pixel density
+- The game renders at **1080 × 768** (`display/window/size/viewport_*`) and scales up by whole numbers (`stretch/scale_mode = integer`), with nearest filtering.
+- The battle camera is at **zoom 1**: one creature pixel = one screen pixel. The UI is drawn at the **same density**, so **every size below is the size to draw at, 1:1** (no ×2 upscaling). A 112 × 160 card is drawn on a 112 × 160 canvas.
+- If you'd rather draw the UI chunkier than the creatures (e.g. 2× pixels), draw at half size and export at 2× with nearest scaling, so the files still have the sizes below.
+- Import settings: Godot's defaults for this project already use nearest filtering. Keep mipmaps off.
+
+## Where the art goes
+A **`BattleUISkin`** resource (`core/battle/view/ui/battle_ui_skin.gd`) holds every slot. Create one (FileSystem → New Resource → BattleUISkin), fill the slots you have art for, and set it on the **BattleScene** node's `ui_skin` export. Empty slots stay placeholders.
+
+## Layout (1080 × 768)
+```
+y 0   ┌────────────────────────────────────────────────────────────┐
+      │ ▼ Creature Info     ●──●──●──●──●──●──●──●     Battle Log ▼ │  top bar, 48 tall
+y 48  ├────────────────────────────────────────────────────────────┤
+      │ [info panel 320×250]       Turn 3 - YOU    [log panel 320×250] (dropdowns)
+      │                           (board, top at y 150)
+      │                        hint line (y ≈ 522)
+y 548 │  Move                                            Attack
+      │  ┌───┐┌───┐┌───┐          Cards 0/2          ┌───┐┌───┐┌───┐
+      │  │   ││   ││   │            (flame)          │   ││   ││   │
+      │  │   ││   ││   │          [End Turn]         │   ││   ││   │
+y 768 └────────────────────────────────────────────────────────────┘
+       x 40 ─ hand 400 ─ 440                  640 ─ hand 400 ─ 1040
+```
+Constants to tweak are at the top of `battle_hud.gd` (`BAR_HEIGHT`, `HAND_WIDTH`, `HAND_HEIGHT`, `END_TURN_SIZE`...) and `card_hand.gd` (lift on hover/selection, arc, gap).
+
+## The pieces
+| Piece | Skin slot | Size (px) | Notes |
+|---|---|---|---|
+| Top bar | `top_bar` (StyleBox) | 1080 × 48 | Make it a **9-slice**: a small texture (e.g. 24 × 48 with 8 px side margins) in a `StyleBoxTexture`, so it stretches to any width. Keep the centre ~480 px calm: the turn queue sits there. |
+| Dropdown tabs | (text for now) | 240 × 48 each | "▼ Creature Info" / "Battle Log ▼". The arrow flips when open. An arrow icon (12 × 12 or 16 × 16) can come later. |
+| Dropdown panels | `panel` (StyleBox) | 320 × 250 | 9-slice, e.g. a 24 × 24 texture with 8 px margins. Also used by the end-of-battle result panel (320 × 140). Leave ~8 px of inner padding for text. |
+| Queue marker, you | `queue_you` | 16 × 16 | Mockup: green. Could later become a tiny head icon of your creature. |
+| Queue marker, enemy | `queue_enemy` | 16 × 16 | Mockup: red. |
+| Queue "now" ring | `queue_current` | 24 × 24 | Drawn **under** the first marker (the turn happening now): a ring or glow that frames a 16 × 16 marker. |
+| Queue line | (drawn) | 2 px tall | Drawn in code between the first and last marker; can become a texture later. |
+| Move card frame | `card_move` | 112 × 160 | The whole card. Text is drawn on top (see the card layout below). |
+| Attack card frame | `card_attack` | 112 × 160 | Same layout, other colours. |
+| Selected card | `card_selected` | 112 × 160 | Mostly transparent: an outline / glow drawn over the selected card. |
+| Grit flame, empty | `flame_empty` | 64 × 80 | The unlit flame. |
+| Grit flame, full | `flame_full` | 64 × 80 | Same outline, lit. It's revealed **from the bottom up**, one step per grit point: with `MAX_GRIT` 3 the cut lines are at **26 and 53 px from the bottom** (80 × 1/3 and 80 × 2/3, rounded down). Shaping the flame's colour bands around those lines makes each step read clearly. |
+| End Turn button | (Godot button for now) | 140 × 44 | Needs 4 states: normal, hover, pressed, disabled. The natural fit is a `Theme` with 4 `StyleBoxTexture`s (9-slice, e.g. 24 × 24 with 8 px margins). Not in the skin yet. |
+| Font | `font` | — | A pixel font used at its native size (e.g. 8 or 16 px tall glyphs). Text sizes in use: 10 (card text, queue letters), 13–14 (titles, hint), 16–18 (tabs, End Turn), 24 (result). With a pixel font these should become multiples of its native size. |
+
+### Card layout (112 × 160)
+Where the code draws text on the card today. Design the frame around these areas, or tell me your layout and I'll move the text:
+```
+ 0,0 ┌──────────────────────┐
+     │ 4,4   title band     │  name, 13 px text, baseline y 19 (band 104 × 20)
+     │ 8,28 ┌────────────┐  │  art window 96 × 52 (empty for now; card art later)
+     │      │            │ ⓒ│  cooldown badge 20 × 20 at (86, 30), shown when > 0
+     │      └────────────┘  │
+     │ 8,96  kind           │  "Move" / "Attack, area", 10 px
+     │ 8,112 effect text    │  up to 4 lines, 10 px, width 96
+     │                      │
+     └──────────────────────┘ 112,160
+```
+- Not playable: the card is darkened in code (no extra art needed).
+- Hover: the card rises 24 px; selected: 32 px (it stays up).
+
+### Optional / later
+- **Focused flame**: today the flame flickers in code when Focused. An animated overlay (e.g. 4 frames of 64 × 80) would look better.
+- **Card art**: a 96 × 52 picture per card in the art window. That would need a `BattleCard.art` field; ask when you want it.
+- **Card back** (112 × 160), if cards should ever be shown face down (enemy hands, draw animations).
+- **Status icons** in the creature info panel (`StatusEffect.icon` already exists; 16 × 16 fits the panel's text lines).
+- **Hand tilt**: `CardHand.fan_degrees` tilts the cards like the mockup, but rotated pixel art gets jagged edges, so it's 0. If you want the tilt, the cleanest pixel-art way is to **draw** the tilted cards (one frame per position) rather than rotate them in code.
+
+## Code map
+- `core/battle/view/battle_hud.gd`: layout and the API the scene uses (`set_turn_queue`, `set_cards`, `set_grit`, `set_unit_info`, `add_log`...). Hotkeys **I** (creature info) and **L** (log).
+- `core/battle/view/ui/`: `turn_queue.gd`, `card_view.gd`, `card_hand.gd`, `grit_flame.gd`, `dropdown_panel.gd`, `battle_ui_skin.gd`.

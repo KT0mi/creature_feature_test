@@ -10,7 +10,7 @@ metadata/_custom_type_script = "uid://cqdk72ia2cj1o"
 
 [resource]
 script = ExtResource("2_el1ry")
-id = &"card_rabbits_paw"
+id = &"rabbits_paw"
 name = "Rabbit's Paw"
 description = "Gain 1 Grit."
 kind = 0

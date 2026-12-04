@@ -1,7 +1,18 @@
 [gd_resource type="Resource" script_class="BattleUISkin" format=3 uid="uid://dqi8r02nm8dfb"]
 
 [ext_resource type="Script" uid="uid://c2j40uf8tge6a" path="res://core/battle/view/ui/battle_ui_skin.gd" id="1_2mdax"]
+[ext_resource type="Texture2D" uid="uid://b5us8x0bc6doo" path="res://assets/ui/atk_card.png" id="1_mfeqp"]
+[ext_resource type="Texture2D" uid="uid://bmd2gr3d2hf1k" path="res://assets/ui/grit_flame/grit_gain.png" id="1_w5uqu"]
+[ext_resource type="Texture2D" uid="uid://dpg2imyd6whvk" path="res://assets/ui/mv_card.png" id="2_g1sm4"]
+[ext_resource type="Texture2D" uid="uid://c0l0bgs0y8sit" path="res://assets/ui/grit_flame/flame_1.png" id="2_mfeqp"]
+[ext_resource type="Texture2D" uid="uid://hrhvisw6kids" path="res://assets/ui/grit_flame/flame_2.png" id="3_g1sm4"]
+[ext_resource type="Texture2D" uid="uid://c5w2vbfrdbnwd" path="res://assets/ui/grit_flame/outline.png" id="4_7uf2r"]
 
 [resource]
 script = ExtResource("1_2mdax")
+card_move = ExtResource("2_g1sm4")
+card_attack = ExtResource("1_mfeqp")
+flame_outline = ExtResource("4_7uf2r")
+flame_levels = Array[Texture2D]([ExtResource("2_mfeqp"), ExtResource("3_g1sm4")])
+flame_gain = ExtResource("1_w5uqu")
 metadata/_custom_type_script = "uid://c2j40uf8tge6a"

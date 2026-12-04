@@ -14,7 +14,7 @@ BattleScene (Node2D)
 ├── Board          the 5×5 grid, tile highlights
 ├── Units (y-sorted)
 │   └── UnitView × n   baked creature sprite + facing arrow + HP bar
-├── HUD (CanvasLayer)  cards of the selected unit, stats, build/initiative, end turn
+├── HUD (CanvasLayer)  top bar (creature info / turn queue / log), move + attack hands, grit flame, end turn; see [[Battle UI Assets]]
 └── BattleController   input + calls into the rules engine + plays events
 ```
 
