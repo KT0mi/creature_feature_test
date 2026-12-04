@@ -99,7 +99,9 @@ func targets(ctx: BattleContext, user: BattleUnit) -> Array[Vector2i]:
 		out.append(user.position)
 		return out
 	var move_effect := move_effect() if kind == Kind.MOVE else null
-	var enter := func(c: Vector2i) -> bool: return ctx.can_enter(user, c)
+	# As the user's team knows the board: a hidden enemy doesn't block (no
+	# leaking where it is); moving into one bumps it instead.
+	var enter := func(c: Vector2i) -> bool: return ctx.can_enter_seen(user, c)
 	for offset in pattern:
 		var cell := user.position + Grid.rotate(offset, user.facing)
 		if not ctx.in_bounds(cell):

@@ -192,6 +192,9 @@ func apply(action: BattleAction) -> Array[BattleEvent]:
 	played.to = action.target
 	played.card = card
 	_emit(played)
+	# Attacking from a hiding place gives it away until the attacker moves.
+	if card.kind == BattleCard.Kind.ATTACK:
+		_reveal(u)
 	# Every unit in the attack's area is ATTACKED (in the area's fixed order)
 	# and reacts right away: one that dodges out of the area isn't hit,
 	# because effects hit CELLS, not the units listed here.
@@ -556,6 +559,32 @@ func can_see(viewer_team: int, unit: BattleUnit) -> bool:
 	return state.can_see(viewer_team, unit)
 
 
+func can_enter_seen(unit: BattleUnit, cell: Vector2i) -> bool:
+	if can_enter(unit, cell):
+		return true
+	# Blocked only by an enemy its team can't see? Then, as far as it knows,
+	# the cell is free (terrain still has to hold it).
+	var other := state.unit_at(cell)
+	if other == null or other.team == unit.team or state.can_see(unit.team, other):
+		return false
+	var t := state.terrain_at(cell)
+	return t == null or t.standable(unit.is_airborne())
+
+
+## `u` gives its hiding place away: REVEALED, if anyone couldn't see it.
+func _reveal(u: BattleUnit) -> void:
+	if u.revealed or not u.is_alive():
+		return
+	var hidden_from_someone := false
+	for other in state.units:
+		if other.team != u.team and other.is_alive() and not state.can_see(other.team, u):
+			hidden_from_someone = true
+			break
+	u.revealed = true
+	if hidden_from_someone:
+		_emit(_event(BattleEvent.Type.REVEALED, u))
+
+
 ## See BattleContext.move. Steps: MOVE_STARTED, then per cell entered a
 ## STEPPED (reacted to immediately), then MOVED with where it really ended.
 ## The walk stops early if, after a step's reactions, the unit is dead, was
@@ -565,7 +594,9 @@ func move(unit: BattleUnit, cell: Vector2i, mode: Grid.MoveMode = Grid.MoveMode.
 		face_movement: bool = true) -> bool:
 	if unit == null or not unit.is_alive():
 		return false
-	var enter := func(c: Vector2i) -> bool: return can_enter(unit, c)
+	# Planned as the unit's team knows the board (hidden enemies don't block);
+	# each step then checks the real board, so it bumps into them.
+	var enter := func(c: Vector2i) -> bool: return can_enter_seen(unit, c)
 	var path := Grid.find_path(unit.position, cell, mode, unit.facing, enter)
 	if path.is_empty():
 		return false
@@ -586,9 +617,11 @@ func move(unit: BattleUnit, cell: Vector2i, mode: Grid.MoveMode = Grid.MoveMode.
 		if not unit.is_alive() or unit.position != expected or _stop.has(unit) \
 				or not can_enter(unit, next):
 			interrupted = true
+			_check_bump(unit, next)
 			break
 		var from := unit.position
 		unit.position = next
+		unit.revealed = false  # moving on its own: hidden again where it hides
 		expected = next
 		last_step = next - from
 		if mode != Grid.MoveMode.TELEPORT:  # a teleport touches no cell
@@ -887,6 +920,21 @@ func remove_status(unit: BattleUnit, instance: StatusInstance) -> void:
 	# Losing Flying over a hole: down it goes.
 	if unit != null and not instance.on_cell and instance.status.airborne:
 		_check_fall(unit)
+
+
+## A move stopped at `cell`: if a hidden enemy stands there, the mover
+## bumped into it: BUMPED, and the hidden one is revealed.
+func _check_bump(unit: BattleUnit, cell: Vector2i) -> void:
+	if not unit.is_alive():
+		return
+	var other := state.unit_at(cell)
+	if other == null or other.team == unit.team or state.can_see(unit.team, other):
+		return
+	var bump := _event(BattleEvent.Type.BUMPED, unit)
+	bump.source = other
+	bump.to = cell
+	_emit(bump)
+	_reveal(other)
 
 
 ## A grounded unit over ground that can't hold it (a hole, after it lost

@@ -31,6 +31,15 @@ var statuses: Array[StatusInstance] = []
 ## (hidden in tall grass). unit_at() ignores it, so the simulation can't
 ## target, block or bump into it.
 var absent: bool = false
+## Seen by everyone even on terrain that hides it (tall grass): set when it
+## attacks (or is bumped into), cleared when it moves by itself. "Attacking
+## from the grass gives you away until you move."
+var revealed: bool = false
+## Only in an AI's simulation: this enemy is hidden, and the AI GUESSED it
+## stands here; `candidates` = every cell the AI thinks it may be on
+## (EnemyBelief). The AI's score approaches / searches those cells.
+var guessed: bool = false
+var candidates: Array[Vector2i] = []
 ## Cards played this turn, to enforce the 2-card budget (max 1 attack).
 var played_this_turn: Array[BattleCard] = []
 

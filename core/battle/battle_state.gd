@@ -90,8 +90,8 @@ func terrain_at(cell: Vector2i) -> TerrainDef:
 ## battle view uses it while replaying moves, when the views aren't where
 ## the units ended up yet.
 func can_see(viewer_team: int, other: BattleUnit, positions: Dictionary = {}) -> bool:
-	if other.team == viewer_team or not other.is_alive():
-		return true
+	if other.team == viewer_team or not other.is_alive() or other.revealed:
+		return true  # its own side, the dead, and creatures that gave themselves away
 	var at: Vector2i = positions.get(other, other.position)
 	var t := terrain_at(at)
 	if t == null or not t.hides_occupant:
@@ -186,6 +186,9 @@ func clone() -> BattleState:
 		c.cooldowns = u.cooldowns.duplicate()
 		c.played_this_turn = u.played_this_turn.duplicate()
 		c.absent = u.absent
+		c.revealed = u.revealed
+		c.guessed = u.guessed
+		c.candidates = u.candidates.duplicate()
 		copy.units.append(c)
 		mapping[u] = c
 	for i in units.size():

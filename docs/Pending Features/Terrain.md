@@ -21,7 +21,10 @@ Pending feature. Builds on statuses on cells ([[Statuses and Attributes#Statuses
 - **Movement**: WALK / DASH need every cell of the path enterable (`BattleRules.can_enter`: on the board, no unit, not a wall, not a hole unless airborne); JUMP / TELEPORT only the landing cell. Walking still only takes shortest (Manhattan) paths: to get past an obstacle, step around it or jump.
 - **Airborne**: `StatusEffect.airborne` (Flying has it). `STEPPED` events carry `airborne`, so terrain can ignore flyers.
 - **Behaviour**: terrain whose script overrides `reacts_to` gets events after unit and cell statuses (`BattleState.terrain_instances`, row by row).
-- **Visibility**: `BattleState.can_see(viewer_team, unit)`. AI: simulates on a copy where enemies it can't see are absent, and with no enemy in sight heads for the middle of the board. AI approach distance = walking steps around rocks/holes. View: hidden enemies aren't drawn, have no hover info, odds or floating text, and their log lines are skipped; your own hidden creatures are drawn see-through.
+- **Visibility**: `BattleState.can_see(viewer_team, unit)`. View: hidden enemies aren't drawn, have no hover info, odds or floating text, and their log lines are skipped; your own hidden creatures are drawn see-through.
+- **Attacking reveals**: a creature that plays an attack card is `revealed` (`REVEALED` event) and seen by all until it moves by itself. Pushed or falling, it stays revealed.
+- **Bumps, no leaks**: card targets and paths are planned as the mover's team knows the board (`can_enter_seen`: hidden enemies don't block), so the cells you may move to never give a hidden creature away. Walking up to one, you end next to it and simply see it; landing a jump or teleport on its cell is a **bump** (`BUMPED`): the move fails and the hidden creature is revealed.
+- **AI**: see [[AI and Balance Testing#Hidden enemies]].
 - **Not yet**: `blocks_lines`, `ends_movement`, `occupant_modifiers`, tile art (each terrain has a placeholder `color`; `tile` takes the art), the AI simulating `end_turn()` for end-of-turn terrain.
 
 ## Idea
