@@ -48,9 +48,18 @@ func _init() -> void:
 func _ready() -> void:
 	if skin == null:
 		skin = BattleUISkin.new()  # all placeholders
+	# The HUD's theme reaches every control in it, and the tooltips they
+	# open (a tooltip uses the theme of the control it belongs to).
+	theme = Theme.new()
 	if skin.font:
-		theme = Theme.new()
 		theme.default_font = skin.font
+	var tooltip_style := skin.tooltip_style()
+	if tooltip_style:
+		# "TooltipPanel" is the theme type of Godot's tooltip popups.
+		theme.set_stylebox("panel", "TooltipPanel", tooltip_style)
+	var text_color = skin.text_on_frame()
+	if text_color != null:
+		theme.set_color("font_color", "TooltipLabel", text_color)
 	_build_top_bar()
 	_build_bottom()
 	_build_result_panel()
@@ -63,8 +72,9 @@ func _ready() -> void:
 func _build_top_bar() -> void:
 	_bar = Panel.new()
 	_bar.mouse_filter = Control.MOUSE_FILTER_STOP
-	if skin.top_bar:
-		_bar.add_theme_stylebox_override("panel", skin.top_bar)
+	var bar_style := skin.top_bar_style()
+	if bar_style:
+		_bar.add_theme_stylebox_override("panel", bar_style)
 	else:
 		var style := StyleBoxFlat.new()
 		style.bg_color = BAR_COLOR
@@ -138,13 +148,15 @@ func _build_bottom() -> void:
 func _build_result_panel() -> void:
 	# Result panel (hidden until the end).
 	_result_panel = PanelContainer.new()
-	if skin.panel:
-		_result_panel.add_theme_stylebox_override("panel", skin.panel)
+	if skin.panel_style():
+		_result_panel.add_theme_stylebox_override("panel", skin.panel_style())
 	var box := VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	_result_label = Label.new()
 	_result_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_result_label.add_theme_font_size_override("font_size", 24)
+	if skin.text_on_frame() != null:
+		_result_label.add_theme_color_override("font_color", skin.text_on_frame())
 	box.add_child(_result_label)
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -228,6 +240,19 @@ func set_unit_info(bbcode: String) -> void:
 
 func add_log(line: String) -> void:
 	_log.text_label.append_text(line + "\n")
+
+
+## Text colours (as "#rrggbb" for BBCode) for the panels: your side, the
+## enemy's, and highlights (statuses). Light ones on the dark placeholder
+## panels, dark ones on a light frame (skin.frame_texture).
+func team_color(mine: bool) -> String:
+	if skin.text_on_frame() != null:
+		return "#1f4fa0" if mine else "#a02a1f"
+	return "#9fd3ff" if mine else "#ffb3a7"
+
+
+func highlight_color() -> String:
+	return "#7a5200" if skin.text_on_frame() != null else "#ffd966"
 
 
 ## The grit button's steady state (see GritFlame): `focused` = grit spent
