@@ -64,22 +64,36 @@ func _init(p_state: BattleState = null) -> void:
 	state = p_state if p_state else BattleState.new()
 
 
-## A new battle: team 0 on the left column facing right, team 1 on the
-## right column facing left, spread over the middle rows. Call start() next.
+## A new battle. Without a map: the 5x5 plain board, team 0 on the left
+## column facing right, team 1 on the right column facing left, spread over
+## the middle rows. With a `map`: its size and spawn cells, and `terrain`
+## = its terrain row by row (PartRegistry.map_terrain(map) gives it; the
+## engine doesn't read the registry itself). Call start() next.
 static func new_battle(team_a: Array[CombatProfile], team_b: Array[CombatProfile], seed: int,
-		names_a := PackedStringArray(), names_b := PackedStringArray()) -> BattleRules:
+		names_a := PackedStringArray(), names_b := PackedStringArray(),
+		map: BattleMap = null, terrain: Array[TerrainDef] = []) -> BattleRules:
 	var s := BattleState.new()
 	s.rng.seed = seed
-	_place(s, team_a, 0, names_a)
-	_place(s, team_b, 1, names_b)
+	if map != null:
+		s.set_terrain(map.size(), terrain)
+	_place(s, team_a, 0, names_a, map)
+	_place(s, team_b, 1, names_b, map)
 	return BattleRules.new(s)
 
 static func _place(s: BattleState, profiles: Array[CombatProfile], team: int,
-		names: PackedStringArray) -> void:
+		names: PackedStringArray, map: BattleMap) -> void:
 	var rows: Array = [[2], [1, 3], [0, 2, 4]][clampi(profiles.size(), 1, 3) - 1]
+	# (Not a ternary: GDScript can't assign an untyped [] to a typed array.)
+	var spawns: Array[Vector2i] = []
+	if map != null:
+		spawns = map.spawns(team)
 	for i in mini(profiles.size(), 3):
 		var u := BattleUnit.new(profiles[i], team)
-		u.position = Vector2i(0 if team == 0 else Grid.SIZE - 1, rows[i])
+		if i < spawns.size():
+			u.position = spawns[i]
+		else:
+			# No spawn for it: the old layout, on the map's edge column.
+			u.position = Vector2i(0 if team == 0 else s.size.x - 1, mini(rows[i], s.size.y - 1))
 		u.facing = Grid.Facing.RIGHT if team == 0 else Grid.Facing.LEFT
 		if i < names.size():
 			u.display_name = names[i]
@@ -462,6 +476,13 @@ func _dispatch(ev: BattleEvent) -> void:
 		for inst in state.statuses_at(cell).duplicate():
 			if state.statuses_at(cell).has(inst):
 				_offer(inst, null, ev)
+	# Terrain with a behaviour (brambles...), row by row.
+	if not state.terrain_instances.is_empty():
+		var cells: Array = state.terrain_instances.keys()
+		cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+			return a.y < b.y or (a.y == b.y and a.x < b.x))
+		for cell in cells:
+			_offer(state.terrain_instances[cell], null, ev)
 
 
 ## Lets one status react to `ev` (owner = its unit, or null on a cell).
@@ -507,6 +528,33 @@ func _tick_one(owner: BattleUnit, inst: StatusInstance, when: StatusEffect.Tick)
 func unit_at(cell: Vector2i) -> BattleUnit:
 	return state.unit_at(cell)
 
+func in_bounds(cell: Vector2i) -> bool:
+	return state.in_bounds(cell)
+
+
+func terrain_at(cell: Vector2i) -> TerrainDef:
+	return state.terrain_at(cell)
+
+
+## On the board, nobody there, and not a wall (rock).
+func is_free(cell: Vector2i) -> bool:
+	if not state.in_bounds(cell) or state.unit_at(cell) != null:
+		return false
+	var t := state.terrain_at(cell)
+	return t == null or t.ground != TerrainDef.Ground.WALL
+
+
+## Free, and its ground can hold `unit` (holes only if it's airborne).
+func can_enter(unit: BattleUnit, cell: Vector2i) -> bool:
+	if not is_free(cell):
+		return false
+	var t := state.terrain_at(cell)
+	return t == null or t.standable(unit != null and unit.is_airborne())
+
+
+func can_see(viewer_team: int, unit: BattleUnit) -> bool:
+	return state.can_see(viewer_team, unit)
+
 
 ## See BattleContext.move. Steps: MOVE_STARTED, then per cell entered a
 ## STEPPED (reacted to immediately), then MOVED with where it really ended.
@@ -517,7 +565,8 @@ func move(unit: BattleUnit, cell: Vector2i, mode: Grid.MoveMode = Grid.MoveMode.
 		face_movement: bool = true) -> bool:
 	if unit == null or not unit.is_alive():
 		return false
-	var path := Grid.find_path(unit.position, cell, mode, unit.facing, is_free)
+	var enter := func(c: Vector2i) -> bool: return can_enter(unit, c)
+	var path := Grid.find_path(unit.position, cell, mode, unit.facing, enter)
 	if path.is_empty():
 		return false
 	var start := unit.position
@@ -535,7 +584,7 @@ func move(unit: BattleUnit, cell: Vector2i, mode: Grid.MoveMode = Grid.MoveMode.
 	var interrupted := false
 	for next in path:
 		if not unit.is_alive() or unit.position != expected or _stop.has(unit) \
-				or not is_free(next):
+				or not can_enter(unit, next):
 			interrupted = true
 			break
 		var from := unit.position
@@ -546,6 +595,7 @@ func move(unit: BattleUnit, cell: Vector2i, mode: Grid.MoveMode = Grid.MoveMode.
 			var stepped := _event(BattleEvent.Type.STEPPED, unit)
 			stepped.from = from
 			stepped.to = next
+			stepped.airborne = unit.is_airborne()
 			_emit(stepped)
 	# The last step's reactions may have moved it again.
 	interrupted = interrupted or unit.position != cell
@@ -598,14 +648,23 @@ func push(source: BattleUnit, unit: BattleUnit, direction: Vector2i, distance: i
 	var blocker: BattleUnit = null
 	var hit_cell := Vector2i.ZERO
 	var collided := false
+	var collision_mult := 1.0  # x the collision damage (holes hurt more)
 	for i in distance:
 		if not unit.is_alive() or unit.position != expected or _stop.has(unit):
 			interrupted = true
 			break
 		var next := unit.position + direction
-		if not Grid.in_bounds(next):
+		if not state.in_bounds(next):
 			collided = true
 			hit_cell = next
+			break
+		# Rock (wall), or a hole a grounded unit would fall into: it stops at
+		# the edge and takes the terrain's collision multiplier (hole: x2).
+		var ground := state.terrain_at(next)
+		if ground != null and not ground.standable(unit.is_airborne()):
+			collided = true
+			hit_cell = next
+			collision_mult = ground.collision_multiplier
 			break
 		blocker = unit_at(next)
 		if blocker != null:
@@ -620,6 +679,7 @@ func push(source: BattleUnit, unit: BattleUnit, direction: Vector2i, distance: i
 		stepped.to = next
 		stepped.forced = true
 		stepped.source = source
+		stepped.airborne = unit.is_airborne()
 		_emit(stepped)
 	interrupted = interrupted or unit.position != expected
 
@@ -640,7 +700,7 @@ func push(source: BattleUnit, unit: BattleUnit, direction: Vector2i, distance: i
 		hit.to = hit_cell
 		_emit(hit)
 		# Each one takes damage from its OWN build (bulkier = hit harder).
-		var dmg := CombatRules.collision_damage(unit)
+		var dmg := roundi(CombatRules.collision_damage(unit) * collision_mult)
 		if dmg > 0:
 			_hurt(unit, dmg, source)
 		if blocker != null:
@@ -824,6 +884,47 @@ func remove_status(unit: BattleUnit, instance: StatusInstance) -> void:
 		ev = _event(BattleEvent.Type.STATUS_EXPIRED, unit)
 	ev.status = instance.status
 	_emit(ev)
+	# Losing Flying over a hole: down it goes.
+	if unit != null and not instance.on_cell and instance.status.airborne:
+		_check_fall(unit)
+
+
+## A grounded unit over ground that can't hold it (a hole, after it lost
+## Flying there) FALLS: FELL, collision damage x the terrain's multiplier,
+## then it climbs out onto the nearest cell it can stand on (MOVED).
+func _check_fall(unit: BattleUnit) -> void:
+	if not unit.is_alive() or unit.is_airborne():
+		return
+	var t := state.terrain_at(unit.position)
+	if t == null or t.standable(false):
+		return
+	var fell := _event(BattleEvent.Type.FELL, unit)
+	fell.to = unit.position
+	_emit(fell)
+	_hurt(unit, roundi(CombatRules.collision_damage(unit) * t.collision_multiplier), null)
+	if not unit.is_alive():
+		return
+	var out := _nearest_standable(unit)
+	if out == unit.position:
+		return  # nowhere to go (a board full of holes): it stays
+	var moved := _event(BattleEvent.Type.MOVED, unit)
+	moved.from = unit.position
+	moved.to = out
+	unit.position = out
+	_emit(moved)
+
+
+## The closest cell `unit` can stand on (fewest steps, then row by row),
+## or its own cell if there's none.
+func _nearest_standable(unit: BattleUnit) -> Vector2i:
+	var from := unit.position
+	for d in range(1, state.size.x + state.size.y):
+		for y in range(from.y - d, from.y + d + 1):
+			for x in range(from.x - d, from.x + d + 1):
+				var c := Vector2i(x, y)
+				if absi(x - from.x) + absi(y - from.y) == d and can_enter(unit, c):
+					return c
+	return from
 
 
 ## Damage (attacks, collisions): DAMAGED event, then death check.

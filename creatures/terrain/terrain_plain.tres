@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="TerrainDef" format=3 uid="uid://cqy00a7717gw2"]
+
+[ext_resource type="Script" uid="uid://cjxigsr6yqdis" path="res://core/battle/terrain/terrain_def.gd" id="1_rq67x"]
+
+[resource]
+script = ExtResource("1_rq67x")
+color = Color(0.26530844, 0.58406377, 0.24431938, 1)
+id = &"plain"
+name = "Plain"
+metadata/_custom_type_script = "uid://cjxigsr6yqdis"

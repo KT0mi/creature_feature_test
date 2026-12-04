@@ -19,6 +19,15 @@ const PUSH_STEP_TIME := 0.08
 @export var board_origin := Vector2(540, 150)
 ## The battle UI's art (BattleUISkin); empty = placeholders.
 @export var ui_skin: BattleUISkin
+## The map to fight on. Empty = one of the maps in res://creatures/maps/,
+## picked with the battle's seed (none there: the plain 5x5 board).
+@export var map: BattleMap
+
+## While events are replayed, where each unit's VIEW is (unit -> cell):
+## the rules already hold the final positions, but whether an enemy in
+## tall grass is visible depends on where things are at that moment of the
+## replay. Empty between replays (then the rules' positions count).
+var _shown_cells := {}
 
 ## Set by open() before the scene enters the tree. Empty = random match-up.
 var genomes_a: Array[Genome] = []
@@ -102,7 +111,15 @@ func _random_matchup() -> void:
 func _start_battle() -> void:
 	var profiles := [_profiles(genomes_a), _profiles(genomes_b)]
 	var names := [_names(genomes_a), _names(genomes_b)]
-	rules = BattleRules.new_battle(profiles[0], profiles[1], battle_seed, names[0], names[1])
+	var m: BattleMap = map if map else PartRegistry.random_map(battle_seed)
+	var terrain: Array[TerrainDef] = []
+	if m:
+		terrain = PartRegistry.map_terrain(m)
+	rules = BattleRules.new_battle(profiles[0], profiles[1], battle_seed, names[0], names[1], m, terrain)
+	board.set_state(rules.state)
+	# Center the board's bounding box on board_origin's x (any map size).
+	var box := board.board_rect()
+	board.position = Vector2(floorf(board_origin.x - (box.position.x + box.size.x / 2.0)), board_origin.y)
 	var genomes: Array[Genome] = []
 	genomes.append_array(genomes_a)
 	genomes.append_array(genomes_b)
@@ -113,7 +130,8 @@ func _start_battle() -> void:
 		_units_root.add_child(view)
 		view.setup(rules.state.units[i], board, baked)
 		_views[rules.state.units[i]] = view
-	hud.add_log("[b]%s[/b] vs [b]%s[/b]" % [", ".join(names[0]), ", ".join(names[1])])
+	hud.add_log("[b]%s[/b] vs [b]%s[/b]%s" % [", ".join(names[0]), ", ".join(names[1]),
+		"  on %s" % (m.name if m.name != "" else String(m.id)) if m else ""])
 	_busy = true
 	await _play(rules.start())
 	_next()
@@ -244,7 +262,7 @@ func _set_hover(cell: Vector2i) -> void:
 
 
 func _on_cell_clicked(cell: Vector2i) -> void:
-	if _busy or not Grid.in_bounds(cell):
+	if _busy or not rules.in_bounds(cell):
 		return
 	if _selected_slot != -1:
 		var action := _action_for(cell)
@@ -385,14 +403,16 @@ func _refresh_hint() -> void:
 ## e.g. "  -  Hit 87%, Crit 16% (x1.5)". Empty if there's nothing to hit.
 func _odds_text() -> String:
 	var card := _selected_card()
-	if card == null or card.kind != BattleCard.Kind.ATTACK or not Grid.in_bounds(_hover_cell):
+	if card == null or card.kind != BattleCard.Kind.ATTACK or not rules.in_bounds(_hover_cell):
 		return ""
 	var user := rules.state.units[_selected_unit]
 	var aim := _hover_cell
 	var actions := _legal_for_slot()
 	if card.aim == BattleCard.Aim.SELF and actions.size() == 1:
 		aim = actions[0].target
-	var victims := card.victims(rules, user, aim)
+	# Only creatures you can see: no odds for one hidden in the grass.
+	var victims := card.victims(rules, user, aim).filter(
+		func(v: BattleUnit) -> bool: return rules.can_see(PLAYER_TEAM, v))
 	var victim: BattleUnit = rules.state.unit_at(_hover_cell)
 	if victim == null or not victims.has(victim):
 		if victims.is_empty():
@@ -522,7 +542,8 @@ func _refresh_marks() -> void:
 			if card.kind == BattleCard.Kind.MOVE:
 				var move := card.move_effect()
 				if move != null:
-					for c in Grid.find_path(user.position, aim_cell, move.mode, user.facing, rules.is_free):
+					var enter := func(c: Vector2i) -> bool: return rules.can_enter(user, c)
+					for c in Grid.find_path(user.position, aim_cell, move.mode, user.facing, enter):
 						preview[c] = BoardView.Mark.PATH
 			else:
 				for c in card.affected_cells(rules, user, aim_cell):
@@ -532,7 +553,9 @@ func _refresh_marks() -> void:
 
 
 func _refresh_unit_info() -> void:
-	var u := rules.state.unit_at(_hover_cell) if Grid.in_bounds(_hover_cell) else null
+	var u := rules.state.unit_at(_hover_cell) if rules.in_bounds(_hover_cell) else null
+	if u != null and not rules.can_see(PLAYER_TEAM, u):
+		u = null  # hidden in the grass: nothing to show
 	if u == null and _selected_unit != -1:
 		u = rules.state.units[_selected_unit]
 	if u == null:
@@ -563,6 +586,8 @@ func _refresh_unit_info() -> void:
 func _sync() -> void:
 	for u in _views:
 		_views[u].sync(PLAYER_TEAM)
+	_shown_cells.clear()  # views are where the units are again
+	_refresh_visibility()
 	var labels := {}
 	for cell in rules.state.status_cells():
 		var seen := rules.state.cell_statuses_visible_to(cell, PLAYER_TEAM)
@@ -582,6 +607,9 @@ func _play(events: Array[BattleEvent]) -> void:
 		var view: UnitView = _views.get(ev.unit)
 		_log(ev)
 		match ev.type:
+			BattleEvent.Type.FELL:
+				_float(view, "Fell!", Color(0.8, 0.6, 1.0))
+				await view.shake().finished
 			BattleEvent.Type.CARD_PLAYED:
 				if ev.card:
 					_float(view, ev.card.name if ev.card.name != "" else String(ev.card.id), Color(1, 0.9, 0.4))
@@ -647,8 +675,25 @@ func _play(events: Array[BattleEvent]) -> void:
 				await _wait(0.2)
 			BattleEvent.Type.DIED:
 				await view.die().finished
+		# Where the views are now, for who's visible (tall grass).
+		if ev.type in [BattleEvent.Type.STEPPED, BattleEvent.Type.MOVED, BattleEvent.Type.PUSHED]:
+			_shown_cells[ev.unit] = ev.to
+			_refresh_visibility()
 	_sync()
 
+## Enemies hidden in tall grass aren't drawn (their HP bar and arrow go
+## with them); your own creatures hidden from the enemy are drawn see-through
+## so you know they're hidden. Uses where the views are (_shown_cells).
+func _refresh_visibility() -> void:
+	for u in _views:
+		if not u.is_alive():
+			continue  # its death fade handles it
+		var view: UnitView = _views[u]
+		if u.team != PLAYER_TEAM:
+			view.visible = rules.state.can_see(PLAYER_TEAM, u, _shown_cells)
+		else:
+			var hidden := not rules.state.can_see(1 - PLAYER_TEAM, u, _shown_cells)
+			view.modulate.a = 0.55 if hidden else 1.0
 
 func _wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds).timeout
@@ -656,8 +701,8 @@ func _wait(seconds: float) -> void:
 
 ## Rising, fading text above a unit.
 func _float(view: UnitView, text: String, color: Color) -> void:
-	if view == null:
-		return
+	if view == null or not view.visible:
+		return  # nothing to show over a creature you can't see
 	var label := Label.new()
 	label.text = text
 	label.add_theme_color_override("font_color", color)
@@ -684,6 +729,14 @@ func _status_name(status: StatusEffect) -> String:
 
 ## Log line for events worth reading (moves, hits, statuses...).
 func _log(ev: BattleEvent) -> void:
+	# Nothing about an enemy you can't see (it moves and acts unseen in the
+	# grass). A move counts where it ENDS: walking out of the grass shows.
+	if ev.unit != null and ev.unit.team != PLAYER_TEAM:
+		var at := _shown_cells.duplicate()
+		if ev.type in [BattleEvent.Type.MOVED, BattleEvent.Type.PUSHED]:
+			at[ev.unit] = ev.to
+		if not rules.state.can_see(PLAYER_TEAM, ev.unit, at):
+			return
 	match ev.type:
 		BattleEvent.Type.TURN_STARTED, BattleEvent.Type.TURN_ENDED, BattleEvent.Type.MOVE_STARTED, \
 				BattleEvent.Type.STEPPED, BattleEvent.Type.ATTACKED:

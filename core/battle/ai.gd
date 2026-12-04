@@ -75,7 +75,8 @@ func _choose(rules: BattleRules, unit_index: int, options: Array[BattleAction]) 
 		return options[rng.randi_range(0, options.size() - 1)]
 	var team := rules.state.units[unit_index].team
 	var best: BattleAction = null
-	var best_score := score(rules.state, team)  # baseline: do nothing
+	# Baseline: doing nothing, scored with the same knowledge as the options.
+	var best_score := score(_believed(rules, team).state, team)
 	# Every action is also tried WITH grit (Focused for that action), if
 	# the unit can spend some: the simulation shows what the edge is worth.
 	if rules.can_focus(unit_index):
@@ -87,7 +88,7 @@ func _choose(rules: BattleRules, unit_index: int, options: Array[BattleAction]) 
 		options = options.duplicate()  # don't modify the caller's array
 		options.append_array(with_grit)
 	for option in options:
-		var sim := rules.clone()
+		var sim := _believed(rules, team)
 		# Expected values instead of rolls: the clone has the same RNG
 		# position, so real rolls would let the AI foresee misses/crits.
 		sim.luck = BattleRules.Luck.EXPECTED
@@ -134,23 +135,85 @@ static func score(state: BattleState, team: int) -> float:
 			s += u.hp + 20.0 + u.grit * GRIT_VALUE
 			if u.has_reaction_ready():
 				s += 0.5
-			var nearest := _nearest_enemy(state, u)
-			if nearest != null:
-				var d := nearest.position - u.position
-				s -= 0.1 * (absi(d.x) + absi(d.y))
-				if Grid.facing_of(d) == u.facing:
-					s += 0.05
+			# Approach: steps to the nearest enemy it can see, walking around
+			# rocks and holes; with none in sight (hidden in the grass), head
+			# for the middle of the board to find them.
+			var steps := _walk_distances(state, u)
+			var nearest := _nearest_enemy(state, u, steps)
+			var goal := nearest.position if nearest != null else Vector2i(state.size / 2)
+			s -= 0.1 * _steps_to(steps, u.position, goal)
+			if nearest != null and Grid.facing_of(nearest.position - u.position) == u.facing:
+				s += 0.05
 		else:
 			s -= u.hp * 1.2 + 20.0
 	return s
 
 
-static func _nearest_enemy(state: BattleState, u: BattleUnit) -> BattleUnit:
+## What `team` believes the battle is: a copy where the enemies it can't
+## see (hidden in tall grass) are ABSENT, so the AI can't aim at them,
+## walk around them or be drawn towards them. It only knows what a player
+## in its place would. (One leak remains: its legal moves come from the
+## real battle, so a cell holding a hidden enemy isn't offered as a move.)
+static func _believed(rules: BattleRules, team: int) -> BattleRules:
+	var sim := rules.clone()
+	for u in sim.state.units:
+		if not sim.state.can_see(team, u):
+			u.absent = true
+	return sim
+
+
+## Steps `u` needs to walk to each cell of the board (cell -> steps),
+## around terrain it can't cross (rocks; holes unless it's airborne).
+## Other units don't block (they move). A breadth-first search: the board
+## is small, and the AI only scores a handful of options.
+static func _walk_distances(state: BattleState, u: BattleUnit) -> Dictionary:
+	var airborne := u.is_airborne()
+	var dist := {u.position: 0}
+	var queue: Array[Vector2i] = [u.position]
+	var i := 0
+	while i < queue.size():
+		var cell := queue[i]
+		i += 1
+		for step in Grid.STEPS:
+			var next: Vector2i = cell + step
+			if dist.has(next) or not state.in_bounds(next):
+				continue
+			var t := state.terrain_at(next)
+			if t != null and not t.standable(airborne):
+				continue
+			dist[next] = dist[cell] + 1
+			queue.append(next)
+	return dist
+
+
+## Steps from `from` to `goal` in `steps` (from _walk_distances). A goal it
+## can't walk to (a unit across a hole...) counts as its straight-line
+## distance plus a penalty, so it still prefers getting closer.
+static func _steps_to(steps: Dictionary, from: Vector2i, goal: Vector2i) -> int:
+	if steps.has(goal):
+		return steps[goal]
+	# Next best: the closest reachable cell next to the goal.
+	var best := -1
+	for step in Grid.STEPS:
+		var c: Vector2i = goal + step
+		if steps.has(c) and (best == -1 or steps[c] + 1 < best):
+			best = steps[c] + 1
+	if best != -1:
+		return best
+	return absi(goal.x - from.x) + absi(goal.y - from.y) + 10
+
+
+## The closest enemy of `u` that `u`'s team can see (not absent, not
+## hidden), or null. Distance in walking steps if `steps` is given
+## (see _walk_distances), else in a straight line.
+static func _nearest_enemy(state: BattleState, u: BattleUnit, steps: Dictionary = {}) -> BattleUnit:
 	var best: BattleUnit = null
 	var best_d := 1 << 30
 	for other in state.units:
-		if other.is_alive() and other.team != u.team:
-			var d := absi(other.position.x - u.position.x) + absi(other.position.y - u.position.y)
+		if other.is_alive() and other.team != u.team and not other.absent \
+				and state.can_see(u.team, other):
+			var d := _steps_to(steps, u.position, other.position) if not steps.is_empty() \
+				else absi(other.position.x - u.position.x) + absi(other.position.y - u.position.y)
 			if d < best_d:
 				best_d = d
 				best = other

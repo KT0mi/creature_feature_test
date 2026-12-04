@@ -79,6 +79,12 @@ enum Reveal {
 @export_range(-2.0, 4.0, 0.05) var crit_damage: float = 0.0
 @export_group("")
 
+## While the owner has this status it moves through the AIR (e.g.
+## Flying): it crosses holes and may hover over them, and terrain that acts
+## on steps (brambles) doesn't touch it. If it loses this over a hole, it
+## falls (see BattleRules).
+@export var airborne: bool = false
+
 ## Stats SET to a value while the creature has this status, whatever its
 ## parts and other modifiers say: stat name -> value. e.g. Slime:
 ## {"def": 999, "res": 0}. Stat names: phys_dmg, spc_dmg, hp, def, res.

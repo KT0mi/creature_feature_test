@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="TerrainDef" format=3 uid="uid://d3m6l5lx6nc13"]
+
+[ext_resource type="Script" uid="uid://cjxigsr6yqdis" path="res://core/battle/terrain/terrain_def.gd" id="1_e3011"]
+
+[resource]
+script = ExtResource("1_e3011")
+symbol = "g"
+hides_occupant = true
+color = Color(0.45550084, 0.7985891, 0.22587752, 1)
+id = &"tall_grass"
+name = "Tall Grass"
+description = "A creature here is invisible to its enemies unless one of them is right next to it."
+metadata/_custom_type_script = "uid://cjxigsr6yqdis"

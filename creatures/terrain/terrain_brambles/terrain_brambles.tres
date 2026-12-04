@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="TerrainBrambles" format=3 uid="uid://byrbohnqj3hs3"]
+
+[ext_resource type="Script" uid="uid://cwamy4k8y64xl" path="res://creatures/terrain/terrain_brambles/terrain_brambles.gd" id="1_fjmat"]
+
+[resource]
+script = ExtResource("1_fjmat")
+symbol = "b"
+color = Color(0.63, 0.18900001, 0.25514984, 1)
+id = &"brambles"
+name = "Brambles"
+description = "2 damage every time a creature steps into it on the ground."
+power = 2
+metadata/_custom_type_script = "uid://cwamy4k8y64xl"

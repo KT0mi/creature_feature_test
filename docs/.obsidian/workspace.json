@@ -41,12 +41,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "Battle System/Battle View.md",
+                "file": "Pending Features/Battle Maps.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "Battle View"
+              "title": "Battle Maps"
             }
           }
         ],
@@ -219,6 +219,8 @@
   },
   "active": "06e831f17becbe1b",
   "lastOpenFiles": [
+    "Pending Features/Terrain.md",
+    "Battle System/Battle View.md",
     "Battle System/Battle UI Assets.md",
     "Battle System/Active Time Turns.md",
     "Pending Features/Luck as Gameplay and Balancing Method.md",
@@ -229,7 +231,6 @@
     "Luck and Grit.md",
     "Battle System/Battle System TODO.md",
     "Battle System/Cards and Effects.md",
-    "Pending Features/Terrain.md",
     "Pending Features/Battle Maps.md",
     "Pending Features",
     "Battle System/Movement.md",

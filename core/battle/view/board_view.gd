@@ -1,4 +1,5 @@
-##Isometric 5x5 grid.
+## The isometric board: the map's cells with their terrain, highlights,
+## hover. Any size (the battle's BattleState.size).
 class_name BoardView
 extends Node2D
 
@@ -32,6 +33,24 @@ var _marks: Array[Dictionary] = []
 var _hover := Vector2i(-1, -1)
 ## cell -> text drawn on the cell (e.g. a trap symbol), set by the scene.
 var cell_labels: Dictionary = {}
+## The battle being shown: its size and terrain (set_state). Without one,
+## a plain Grid.SIZE x Grid.SIZE board.
+var state: BattleState
+
+
+## Shows `p_state`'s board (size and terrain).
+func set_state(p_state: BattleState) -> void:
+	state = p_state
+	queue_redraw()
+
+
+func board_size() -> Vector2i:
+	return state.size if state else Vector2i(Grid.SIZE, Grid.SIZE)
+
+
+func _in_bounds(cell: Vector2i) -> bool:
+	var s := board_size()
+	return cell.x >= 0 and cell.y >= 0 and cell.x < s.x and cell.y < s.y
 
 
 
@@ -54,15 +73,16 @@ func cell_at(local: Vector2) -> Vector2i:
 	var u := local.x / (cell_size.x / 2.0)
 	var v := local.y / (cell_size.y / 2.0)
 	var cell := Vector2i(floori((u + v) / 2.0), floori((v - u) / 2.0))
-	return cell if Grid.in_bounds(cell) else Vector2i(-1, -1)
+	return cell if _in_bounds(cell) else Vector2i(-1, -1)
 
 
-## Size of the whole board's bounding box, and its top-left corner
-## relative to this node (the board is centered on x = 0).
+## The whole board's bounding box, relative to this node (the top corner of
+## cell (0, 0) is at (0, 0); a square board is centered on x = 0).
 func board_rect() -> Rect2:
-	var w := Grid.SIZE * cell_size.x
-	var h := Grid.SIZE * cell_size.y
-	return Rect2(-w / 2.0, 0, w, h)
+	var s := board_size()
+	var hw := cell_size.x / 2.0
+	var hh := cell_size.y / 2.0
+	return Rect2(-s.y * hw, 0, (s.x + s.y) * hw, (s.x + s.y) * hh)
 
 
 ## The 4 corners of `cell`'s diamond (top, right, bottom, left).
@@ -98,15 +118,10 @@ func set_hover(cell: Vector2i) -> void:
 # ---------------------------------------------------------------- drawing
 
 func _draw() -> void:
-	for y in Grid.SIZE:
-		for x in Grid.SIZE:
-			var cell := Vector2i(x, y)
-			if tile_texture:
-				draw_texture(tile_texture, cell_top(cell) - Vector2(cell_size.x / 2.0, 0).floor())
-			else:
-				var color := COLOR_LIGHT if (x + y) % 2 == 0 else COLOR_DARK
-				draw_colored_polygon(diamond(cell), color)
-				_outline(cell, COLOR_EDGE, 1.0)
+	var s := board_size()
+	for y in s.y:
+		for x in s.x:
+			_draw_cell(Vector2i(x, y))
 	for layer in _marks:
 		for cell in layer:
 			draw_colored_polygon(_inset(cell, 3.0), MARK_COLORS[layer[cell]])
@@ -115,8 +130,52 @@ func _draw() -> void:
 		var c := cell_center(cell)
 		draw_string(font, c + Vector2(-20, 6), String(cell_labels[cell]),
 			HORIZONTAL_ALIGNMENT_CENTER, 40, 14, Color(1, 1, 1, 0.85))
-	if Grid.in_bounds(_hover):
+	if _in_bounds(_hover):
 		_outline(_hover, COLOR_HOVER, 2.0)
+
+## One cell: its terrain's tile art if it has one, else a placeholder
+## (the terrain's colour, checkered, plus a simple mark per kind).
+func _draw_cell(cell: Vector2i) -> void:
+	var t: TerrainDef = state.terrain_at(cell) if state else null
+	var tex: Texture2D = t.tile if t and t.tile else tile_texture
+	var corner := cell_top(cell) - Vector2(cell_size.x / 2.0, 0).floor()
+	if tex:
+		draw_texture(tex, corner)
+		return
+	var base := t.color if t else COLOR_LIGHT
+	var color := base if (cell.x + cell.y) % 2 == 0 else base.darkened(0.12)
+	draw_colored_polygon(diamond(cell), color)
+	_outline(cell, COLOR_EDGE, 1.0)
+	if t == null:
+		return
+	var c := cell_center(cell)
+	match t.ground:
+		TerrainDef.Ground.WALL:
+			# A low block: the cell's diamond raised, with two darker sides.
+			var lift := Vector2(0, -14)
+			var d := _inset(cell, 10.0)
+			draw_colored_polygon(PackedVector2Array([d[3], d[2], d[2] + lift, d[3] + lift]), base.darkened(0.3))
+			draw_colored_polygon(PackedVector2Array([d[2], d[1], d[1] + lift, d[2] + lift]), base.darkened(0.45))
+			var top := PackedVector2Array()
+			for p in d:
+				top.append(p + lift)
+			draw_colored_polygon(top, base.lightened(0.25))
+		TerrainDef.Ground.HOLE:
+			# A pit: a darker inner diamond with a lighter rim at the back.
+			draw_colored_polygon(_inset(cell, 8.0), Color(0, 0, 0, 0.8))
+			var d := _inset(cell, 8.0)
+			draw_polyline(PackedVector2Array([d[3], d[0], d[1]]), base.lightened(0.3), 2.0)
+	if t.hides_occupant:
+		# Grass tufts: little V shapes.
+		for o in [Vector2(-34, -4), Vector2(-8, -14), Vector2(20, -2), Vector2(-14, 12), Vector2(36, 8), Vector2(8, 16)]:
+			var p: Vector2 = c + o
+			draw_polyline(PackedVector2Array([p + Vector2(-5, -9), p, p + Vector2(5, -9)]), base.lightened(0.35), 2.0)
+	elif t.ground == TerrainDef.Ground.OPEN and t.has_behaviour():
+		# Something lives here (brambles): little thorny crosses.
+		for o in [Vector2(-30, -2), Vector2(0, -14), Vector2(28, 0), Vector2(0, 14)]:
+			var p: Vector2 = c + o
+			draw_line(p + Vector2(-5, -4), p + Vector2(5, 4), base.lightened(0.4), 2.0)
+			draw_line(p + Vector2(-5, 4), p + Vector2(5, -4), base.lightened(0.4), 2.0)
 
 
 func _outline(cell: Vector2i, color: Color, width: float) -> void:

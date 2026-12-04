@@ -32,6 +32,8 @@ enum Type {
 	GRIT_USED,       ## `unit` spent 1 grit: it becomes Focused (GritEdge)
 	GRIT_CHANGED,    ## `unit` gained (amount > 0) or spent (< 0) grit
 	BATTLE_ENDED,    ## 'amount' = winning team (-2 = draw)
+	FELL,            ## `unit` fell into the hole at `to` (lost Flying over
+					 ## it); collision damage and a MOVED out follow
 	EDGE_USED,       ## `unit`'s grit edge (`status`: Focused / Guarded)
 					 ## tilted a luck roll against / by `source`
 }
@@ -54,6 +56,9 @@ var status: StatusEffect
 var critical: bool = false
 ## STEPPED: the unit was pushed rather than moving by itself.
 var forced: bool = false
+## STEPPED: the unit was airborne (Flying): terrain that acts on steps
+## (brambles) ignores it.
+var airborne: bool = false
 ## MOVED / PUSHED: the unit stopped before reaching where it was going.
 var interrupted: bool = false
 ## How deep in a reaction chain this event happened (0 = caused directly

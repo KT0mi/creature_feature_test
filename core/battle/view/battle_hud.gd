@@ -98,10 +98,14 @@ func _build_top_bar() -> void:
 
 	_info = DropdownPanel.new("Creature Info", false)
 	_info.skin = skin
+	_info.text_label.add_theme_font_size_override("normal_font_size", 14)
+	_info.text_label.add_theme_font_size_override("bold_font_size", 14)
 	_info.apply_skin()
 	add_child(_info)
 	_log = DropdownPanel.new("Battle Log", true)
 	_log.skin = skin
+	_log.text_label.add_theme_font_size_override("normal_font_size", 18)
+	_log.text_label.add_theme_font_size_override("bold_font_size", 18)
 	_log.apply_skin()
 	add_child(_log)
 
@@ -239,7 +243,7 @@ func set_unit_info(bbcode: String) -> void:
 
 
 func add_log(line: String) -> void:
-	_log.text_label.append_text(line + "\n")
+	_log.text_label.append_text("> " + line + "\n")
 
 
 ## Text colours (as "#rrggbb" for BBCode) for the panels: your side, the

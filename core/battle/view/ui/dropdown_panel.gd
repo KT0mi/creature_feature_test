@@ -25,7 +25,7 @@ func _init(title: String, p_align_right: bool) -> void:
 	tab = Button.new()
 	tab.flat = true
 	tab.focus_mode = Control.FOCUS_NONE
-	tab.add_theme_font_size_override("font_size", 16)
+	tab.add_theme_font_size_override("font_size", 18)
 	tab.pressed.connect(toggle)
 	add_child(tab)
 

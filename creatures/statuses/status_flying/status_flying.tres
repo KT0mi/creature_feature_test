@@ -9,4 +9,5 @@ name = "Flying"
 description = "While flying: +50% miss chance for incoming attacks. If hit while flying, recieve collision damage and lose flying."
 stack_rule = 2
 incoming_miss_chance = 0.5
+airborne = true
 metadata/_custom_type_script = "uid://cx7lfynjotg4v"
