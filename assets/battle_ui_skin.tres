@@ -6,13 +6,27 @@
 [ext_resource type="Texture2D" uid="uid://dpg2imyd6whvk" path="res://assets/ui/mv_card.png" id="2_g1sm4"]
 [ext_resource type="Texture2D" uid="uid://c0l0bgs0y8sit" path="res://assets/ui/grit_flame/flame_1.png" id="2_mfeqp"]
 [ext_resource type="Texture2D" uid="uid://hrhvisw6kids" path="res://assets/ui/grit_flame/flame_2.png" id="3_g1sm4"]
-[ext_resource type="Texture2D" uid="uid://c5w2vbfrdbnwd" path="res://assets/ui/grit_flame/outline.png" id="4_7uf2r"]
+[ext_resource type="Texture2D" uid="uid://ewopgpw2lj22" path="res://assets/ui/grit_flame/outline.png" id="4_7uf2r"]
+[ext_resource type="FontFile" uid="uid://dyx0hwnsmgut2" path="res://assets/fonts/Unbroken-Bold.ttf" id="7_7uf2r"]
+[ext_resource type="Texture2D" uid="uid://cjmrau2snhrcp" path="res://assets/ui/turn_queue/outline.png" id="8_6rkoq"]
+[ext_resource type="Texture2D" uid="uid://b26r6x71nov5l" path="res://assets/ui/turn_queue/enemy_orb.png" id="8_el1rl"]
+[ext_resource type="Texture2D" uid="uid://cgchjjxc3x0c4" path="res://assets/ui/turn_queue/player_orb.png" id="9_6rkoq"]
+[ext_resource type="Texture2D" uid="uid://b6ac52xrmr01k" path="res://assets/ui/nine_slice.png" id="9_gulqa"]
 
 [resource]
 script = ExtResource("1_2mdax")
+frame_texture = ExtResource("9_gulqa")
+frame_margins = null
+frame_padding = null
+frame_text_color = null
+queue_you = ExtResource("9_6rkoq")
+queue_enemy = ExtResource("8_el1rl")
+queue_current = ExtResource("8_6rkoq")
 card_move = ExtResource("2_g1sm4")
 card_attack = ExtResource("1_mfeqp")
 flame_outline = ExtResource("4_7uf2r")
 flame_levels = Array[Texture2D]([ExtResource("2_mfeqp"), ExtResource("3_g1sm4")])
 flame_gain = ExtResource("1_w5uqu")
+flame_fps = 12.0
+font = ExtResource("7_7uf2r")
 metadata/_custom_type_script = "uid://c2j40uf8tge6a"

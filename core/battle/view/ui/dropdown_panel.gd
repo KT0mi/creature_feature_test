@@ -44,8 +44,15 @@ func _init(title: String, p_align_right: bool) -> void:
 
 ## Applies the skin's panel background (call after setting `skin`).
 func apply_skin() -> void:
-	if skin and skin.panel:
-		_panel.add_theme_stylebox_override("panel", skin.panel)
+	if skin and skin.panel_style():
+		_panel.add_theme_stylebox_override("panel", skin.panel_style())
+	# Dark text on the light frame: the panel's text and the tab's title
+	# (the tab sits on the top bar, which uses the same frame).
+	if skin and skin.text_on_frame() != null:
+		var c: Color = skin.text_on_frame()
+		text_label.add_theme_color_override("default_color", c)
+		for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+			tab.add_theme_color_override(state, c)
 
 
 func is_open() -> bool:

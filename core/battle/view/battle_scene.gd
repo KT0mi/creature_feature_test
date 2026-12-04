@@ -551,7 +551,7 @@ func _refresh_unit_info() -> void:
 		else:
 			seen.append(s.label())
 	if not seen.is_empty():
-		lines.append("[color=#ffd966]%s[/color]" % ", ".join(seen))
+		lines.append("[color=%s]%s[/color]" % [hud.highlight_color(), ", ".join(seen)])
 	var card_names := PackedStringArray()
 	for c in u.deck():
 		card_names.append(c.name if c.name != "" else String(c.id))
@@ -693,5 +693,5 @@ func _log(ev: BattleEvent) -> void:
 			var placer: BattleUnit = ev.unit if ev.unit else ev.source
 			if placer != null and placer.team != PLAYER_TEAM and ev.status.reveal != StatusEffect.Reveal.SHOWN:
 				return
-	var color := "#9fd3ff" if ev.unit != null and ev.unit.team == PLAYER_TEAM else "#ffb3a7"
+	var color := hud.team_color(ev.unit != null and ev.unit.team == PLAYER_TEAM)
 	hud.add_log("[color=%s]%s[/color]" % [color, ev.describe()])

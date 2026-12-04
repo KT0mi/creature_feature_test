@@ -14,11 +14,38 @@ class_name BattleUISkin
 extends Resource
 
 @export_group("Bars and panels")
-## Background of the top bar (1080 x 48). A StyleBoxTexture (9-slice) lets
-## one small texture stretch to any width.
+## ONE 9-slice frame for every box of the UI: the top bar, the dropdown
+## panels, the result panel and the tooltips (unless a piece has its own
+## StyleBox below). Its corners stay as drawn; its edges and centre stretch.
+## Export it as a PNG (Godot can't read .ase files).
+@export var frame_texture: Texture2D:
+	set(value):
+		frame_texture = value
+		_frame_style = null
+## The frame's 9-slice margins in pixels (left, top, right, bottom): the
+## parts that never stretch. Keep every shading detail inside them, or it
+## gets stretched along the whole edge. For nine_slice.ase (36 x 36): the
+## top-right highlight ends at row 10 and the bottom-right dither starts at
+## row 24, hence top 11 and bottom 12.
+@export var frame_margins: Vector4i = Vector4i(10, 11, 8, 12):
+	set(value):
+		frame_margins = value
+		_frame_style = null
+## Space between the frame and what's inside it (text), in pixels.
+@export var frame_padding: Vector4i = Vector4i(8, 8, 8, 8):
+	set(value):
+		frame_padding = value
+		_frame_style = null
+## Text drawn ON the frame (panel text, dropdown tabs, tooltips, result).
+## The default is the darkest colour of nine_slice.ase, for its light centre.
+@export var frame_text_color: Color = Color8(25, 5, 41)
+## Own StyleBoxes, if a piece should look different from the shared frame.
+## Top bar: 1080 x 48.
 @export var top_bar: StyleBox
 ## Background of the dropdown panels (creature info, battle log), 9-slice.
 @export var panel: StyleBox
+## Tooltips (the popups when hovering cards, the grit flame...).
+@export var tooltip: StyleBox
 
 @export_group("Turn queue")
 ## Marker of one of YOUR creatures' turns (16 x 16), and the enemy's.
@@ -62,3 +89,46 @@ extends Resource
 ## Font for all the battle UI text (a pixel font at its native size looks
 ## best). Empty = Godot's default font.
 @export var font: Font
+
+
+
+# The shared frame, built once from frame_texture (rebuilt when it changes).
+var _frame_style: StyleBoxTexture
+
+
+## The shared 9-slice frame as a StyleBox, or null without frame_texture.
+func frame_style() -> StyleBox:
+	if frame_texture == null:
+		return null
+	if _frame_style == null:
+		_frame_style = StyleBoxTexture.new()
+		_frame_style.texture = frame_texture
+		_frame_style.texture_margin_left = frame_margins.x
+		_frame_style.texture_margin_top = frame_margins.y
+		_frame_style.texture_margin_right = frame_margins.z
+		_frame_style.texture_margin_bottom = frame_margins.w
+		_frame_style.content_margin_left = frame_padding.x
+		_frame_style.content_margin_top = frame_padding.y
+		_frame_style.content_margin_right = frame_padding.z
+		_frame_style.content_margin_bottom = frame_padding.w
+	return _frame_style
+
+
+## The StyleBox for each piece: its own if set, else the shared frame, else
+## null (the HUD then draws its placeholder).
+func top_bar_style() -> StyleBox:
+	return top_bar if top_bar else frame_style()
+
+
+func panel_style() -> StyleBox:
+	return panel if panel else frame_style()
+
+
+func tooltip_style() -> StyleBox:
+	return tooltip if tooltip else frame_style()
+
+
+## The colour for text on a frame: frame_text_color when the shared frame
+## is in use, else null (keep the default light text of the placeholders).
+func text_on_frame() -> Variant:
+	return frame_text_color if frame_texture else null
