@@ -5,11 +5,14 @@ const ToolsContext := preload("res://addons/creature_tools/tools_context.gd")
 const PaletteInspectorPlugin := preload("res://addons/creature_tools/palette/palette_inspector_plugin.gd")
 const PartEditorScreen := preload("res://addons/creature_tools/part/part_editor_screen.gd")
 const CardInspectorPlugin := preload("res://addons/creature_tools/card/card_inspector_plugin.gd")
+const MapInspectorPlugin := preload("res://addons/creature_tools/map/map_inspector_plugin.gd")
 
 var _context: ToolsContext
 var _palette_inspector: EditorInspectorPlugin
 ## Card preview (board + pattern / area editing) on top of BattleCards.
 var _card_inspector: EditorInspectorPlugin
+## Map editor (paint terrain, spawns, size, preview) on top of BattleMaps.
+var _map_inspector: EditorInspectorPlugin
 ## The "Parts" main screen (tab next to 2D / 3D / Script / AssetLib).
 var _part_screen: PartEditorScreen
 
@@ -20,6 +23,8 @@ func _enter_tree() -> void:
 	add_inspector_plugin(_palette_inspector)
 	_card_inspector = CardInspectorPlugin.new(get_undo_redo())
 	add_inspector_plugin(_card_inspector)
+	_map_inspector = MapInspectorPlugin.new(_context, get_undo_redo())
+	add_inspector_plugin(_map_inspector)
 	_part_screen = PartEditorScreen.new(_context, get_undo_redo())
 	EditorInterface.get_editor_main_screen().add_child(_part_screen)
 	_make_visible(false)
@@ -35,6 +40,7 @@ func _exit_tree() -> void:
 	EditorInterface.get_resource_filesystem().filesystem_changed.disconnect(_context.mark_dirty)
 	remove_inspector_plugin(_palette_inspector)
 	remove_inspector_plugin(_card_inspector)
+	remove_inspector_plugin(_map_inspector)
 	EditorInterface.get_inspector().property_edited.disconnect(_on_inspector_edited)
 	if _part_screen:
 		_part_screen.queue_free()

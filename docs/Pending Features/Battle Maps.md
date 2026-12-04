@@ -1,7 +1,7 @@
 ---
 tags: [battle-system, pending]
 created: 2026-11-15
-status: implemented (branch claude/terrain-and-maps); map paint tool not yet
+status: implemented, with a map editor in the creature tools plugin (branch claude/map-paint-tool)
 ---
 # Battle Maps
 
@@ -39,6 +39,14 @@ BattleMap (Resource, res://creatures/maps/)
 - Deterministic like everything else: the map is chosen from the battle seed.
 
 ## Tools
+**Map editor (implemented)**: select a map `.tres` and a panel appears on top of the inspector (`addons/creature_tools/map/`):
+- tool buttons: one per terrain (its symbol, name, colour; hover for its description), then **Spawn A** / **Spawn B**;
+- the grid, top-down: **left click / drag** paints the tool's terrain, **right click / drag** paints plain; with a spawn tool, left click adds a spawn (the next creature of that team starts there) or removes it, right click removes any spawn; a cell is never both teams' spawn;
+- **Size** (up to 12 × 12): rows are padded with plain or cut, spawns off the board are dropped;
+- warnings (unknown symbols, spawns off the board or on rock / holes, a team without spawns) and an **isometric preview** drawn by the battle's own `BoardView` (spawns labelled A1… / B1…);
+- every stroke, and every resize, is one undo step (Ctrl+Z).
+
+Originally planned:
 - A **map paint tool** in the Creature Tools plugin: click cells to paint terrain, preview spawns. The part editor's canvas (zoom, grid, click/drag) can be reused.
 
 ## Balance

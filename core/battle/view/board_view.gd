@@ -1,5 +1,7 @@
+@tool
 ## The isometric board: the map's cells with their terrain, highlights,
-## hover. Any size (the battle's BattleState.size).
+## hover. Any size (the battle's BattleState.size). A tool script so the
+## map editor (creature tools plugin) can draw its preview in the editor.
 class_name BoardView
 extends Node2D
 
