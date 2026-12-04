@@ -35,11 +35,14 @@ var genomes_b: Array[Genome] = []
 var battle_seed := 1
 
 var rules: BattleRules
+## The enemy's AI, one for the whole battle: it remembers where hidden
+## creatures may be between turns (EnemyBelief).
 var board: BoardView
 var hud: BattleHUD
 var _units_root: Node2D
 var _fx_root: Node2D
 var _views := {}  # BattleUnit -> UnitView
+var _ai: BattleAI
 
 var _busy := false            # animating / enemy turn: no player input
 var _selected_unit := -1      # index in rules.state.units
@@ -133,6 +136,8 @@ func _start_battle() -> void:
 	hud.add_log("[b]%s[/b] vs [b]%s[/b]%s" % [", ".join(names[0]), ", ".join(names[1]),
 		"  on %s" % (m.name if m.name != "" else String(m.id)) if m else ""])
 	_busy = true
+	_ai = BattleAI.new(BattleAI.Mode.GREEDY, battle_seed * 31)
+	_ai.watch(rules, 1 - PLAYER_TEAM)  # from the start cells, which are public
 	await _play(rules.start())
 	_next()
 
@@ -178,7 +183,7 @@ func _next() -> void:
 func _enemy_turn() -> void:
 	_busy = true
 	_refresh_ui()
-	var ai := BattleAI.new(BattleAI.Mode.GREEDY, battle_seed * 31 + rules.state.round)
+	var ai := _ai
 	for i in rules.state.units.size():
 		var u := rules.state.units[i]
 		if u.team != rules.state.active_team or not u.is_alive():
@@ -607,6 +612,15 @@ func _play(events: Array[BattleEvent]) -> void:
 		var view: UnitView = _views.get(ev.unit)
 		_log(ev)
 		match ev.type:
+			BattleEvent.Type.REVEALED:
+				# Gave its hiding place away (attacked from the grass, or was
+				# bumped into): show it before the rest of the action.
+				_refresh_visibility()
+				_float(view, "Revealed!", Color(1, 0.85, 0.4))
+				await _wait(0.2)
+			BattleEvent.Type.BUMPED:
+				_float(view, "Bump!", Color(1, 0.85, 0.4))
+				await view.shake().finished
 			BattleEvent.Type.FELL:
 				_float(view, "Fell!", Color(0.8, 0.6, 1.0))
 				await view.shake().finished
