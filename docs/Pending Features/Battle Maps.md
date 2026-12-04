@@ -1,11 +1,26 @@
 ---
 tags: [battle-system, pending]
 created: 2026-11-15
-status: designed, not implemented
+status: implemented (branch claude/terrain-and-maps); map paint tool not yet
 ---
 # Battle Maps
 
 Pending feature, needs [[Terrain]].
+
+## Implemented (Dec 2026)
+`BattleMap` (`core/battle/map/battle_map.gd`), library `res://creatures/maps/`:
+```
+id, name, biome, weight
+rows = [".....",          # one string per row, one TerrainDef symbol per cell
+        ".#.o.",          # any size: the longest row x the number of rows
+        ...]
+spawns_team_0 / spawns_team_1: Array[Vector2i]   # in team order
+```
+- `BattleRules.new_battle(a, b, seed, names_a, names_b, map, PartRegistry.map_terrain(map))`; no map = the plain 5×5 board as before.
+- The battle scene uses its `map` export, else `PartRegistry.random_map(seed)` (by weight, deterministic). The board view draws any size, centred.
+- The registry warns about unknown symbols and spawns off the board or on rock/holes.
+- Balance: `balance_sim.gd -- --map random` (or a map id) adds a **MAPS** table (battles, first-team win rate, draws, rounds per map).
+- Maps so far: Meadow (grass), Quarry (rocks, holes), Thorn Hollow (brambles around a hole, grass), Ravine (6×4). The board has room on screen for about 5×5 (or 6×4) at the current tile size.
 
 ## Idea
 A battle is fought on a **map**: the 5×5 board with a terrain in each cell, chosen per battle (e.g. by the roguelike's current area).

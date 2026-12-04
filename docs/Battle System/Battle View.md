@@ -11,7 +11,7 @@ The view **shows** the battle and turns clicks into `BattleAction`s. It never ch
 ## Scene layout
 ```
 BattleScene (Node2D)
-├── Board          the 5×5 grid, tile highlights
+├── Board          the map's cells and terrain (any size), tile highlights; see [[Battle Maps]]
 ├── Units (y-sorted)
 │   └── UnitView × n   baked creature sprite + facing arrow + HP bar
 ├── HUD (CanvasLayer)  top bar (creature info / turn queue / log), move + attack hands, grit flame, end turn; see [[Battle UI Assets]]

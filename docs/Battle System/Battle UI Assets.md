@@ -36,9 +36,11 @@ Constants to tweak are at the top of `battle_hud.gd` (`BAR_HEIGHT`, `HAND_WIDTH`
 ## The pieces
 | Piece | Skin slot | Size (px) | Notes |
 |---|---|---|---|
-| Top bar | `top_bar` (StyleBox) | 1080 × 48 | Make it a **9-slice**: a small texture (e.g. 24 × 48 with 8 px side margins) in a `StyleBoxTexture`, so it stretches to any width. Keep the centre ~480 px calm: the turn queue sits there. |
+| UI frame | `frame_texture` (+ `frame_margins`, `frame_padding`, `frame_text_color`) | any (now 36 × 36) | **One 9-slice for every box**: top bar (1080 × 48), dropdown panels, result panel and **tooltips**. Corners stay as drawn, edges and centre stretch: keep all shading inside the margins (left, top, right, bottom; 10, 11, 8, 12 for `nine_slice.ase`). Text on it uses `frame_text_color`. |
+| Top bar | `top_bar` (StyleBox, optional) | 1080 × 48 | Only if the bar should differ from the shared frame. Keep the centre ~480 px calm: the turn queue sits there. |
 | Dropdown tabs | (text for now) | 240 × 48 each | "▼ Creature Info" / "Battle Log ▼". The arrow flips when open. An arrow icon (12 × 12 or 16 × 16) can come later. |
-| Dropdown panels | `panel` (StyleBox) | 320 × 250 | 9-slice, e.g. a 24 × 24 texture with 8 px margins. Also used by the end-of-battle result panel (320 × 140). Leave ~8 px of inner padding for text. |
+| Dropdown panels | `panel` (StyleBox, optional) | 320 × 250 | Only if the panels should differ from the shared frame. Also used by the end-of-battle result panel (320 × 140). |
+| Tooltips | `tooltip` (StyleBox, optional) | fits the text | Only if tooltips should differ from the shared frame (Godot's `TooltipPanel` theme type). |
 | Queue marker, you | `queue_you` | 16 × 16 | Mockup: green. Could later become a tiny head icon of your creature. |
 | Queue marker, enemy | `queue_enemy` | 16 × 16 | Mockup: red. |
 | Queue "now" ring | `queue_current` | 24 × 24 | Drawn **under** the first marker (the turn happening now): a ring or glow that frames a 16 × 16 marker. |
@@ -46,8 +48,7 @@ Constants to tweak are at the top of `battle_hud.gd` (`BAR_HEIGHT`, `HAND_WIDTH`
 | Move card frame | `card_move` | 112 × 160 | The whole card. Text is drawn on top (see the card layout below). |
 | Attack card frame | `card_attack` | 112 × 160 | Same layout, other colours. |
 | Selected card | `card_selected` | 112 × 160 | Mostly transparent: an outline / glow drawn over the selected card. |
-| Grit flame, empty | `flame_empty` | 64 × 80 | The unlit flame. |
-| Grit flame, full | `flame_full` | 64 × 80 | Same outline, lit. It's revealed **from the bottom up**, one step per grit point: with `MAX_GRIT` 3 the cut lines are at **26 and 53 px from the bottom** (80 × 1/3 and 80 × 2/3, rounded down). Shaping the flame's colour bands around those lines makes each step read clearly. |
+| Grit button | `flame_outline`, `flame_outline_hover`, `flame_outline_broken`, `flame_levels`, `flame_gain`, `flame_break`, `flame_mend`, `flame_fps` | 144 × 144 frames | Layers, animations and their state machine: see [[Grit Button]]. Strips of square frames, played at `flame_fps`. |
 | End Turn button | (Godot button for now) | 140 × 44 | Needs 4 states: normal, hover, pressed, disabled. The natural fit is a `Theme` with 4 `StyleBoxTexture`s (9-slice, e.g. 24 × 24 with 8 px margins). Not in the skin yet. |
 | Font | `font` | — | A pixel font used at its native size (e.g. 8 or 16 px tall glyphs). Text sizes in use: 10 (card text, queue letters), 13–14 (titles, hint), 16–18 (tabs, End Turn), 24 (result). With a pixel font these should become multiples of its native size. |
 

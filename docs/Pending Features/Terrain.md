@@ -1,11 +1,28 @@
 ---
 tags: [battle-system, pending]
 created: 2026-11-15
-status: designed, not implemented
+status: implemented (branch claude/terrain-and-maps): ground, collisions, tall grass, brambles; occupant modifiers, blocks_lines, ends_movement not yet
 ---
 # Terrain
 
 Pending feature. Builds on statuses on cells ([[Statuses and Attributes#Statuses on cells (traps)]]), which exist already.
+
+## Implemented (Dec 2026)
+`TerrainDef extends StatusEffect` (`core/battle/terrain/terrain_def.gd`); the library is `res://creatures/terrain/` (the registry checks unique ids and one-character `symbol`s).
+
+| Terrain | Symbol | Ground | Rules |
+|---|---|---|---|
+| Plain | `.` | OPEN | — |
+| Rock | `#` | WALL | Nothing enters it (not even Flying). Pushed into it: collision damage ×1, like the board's edge. |
+| Hole | `o` | HOLE | Can't be walked into; jumps can't land in it but **jump over** it. Airborne units (Flying) cross it and may hover over it. Pushed into it: stops at its edge, collision ×2. Losing Flying over it: **falls** (`FELL`), collision ×2, climbs out onto the nearest standable cell. |
+| Tall grass | `g` | OPEN | `hides_occupant`: invisible to enemies unless one of them is within `reveal_distance` (1 = the 4 cells around; diagonals don't count). |
+| Brambles | `b` | OPEN | Script: 2 HP lost (`lose_hp`) every time a unit steps in **on the ground** (walk, dash, jump landing, pushed in). Airborne units pass over. |
+
+- **Movement**: WALK / DASH need every cell of the path enterable (`BattleRules.can_enter`: on the board, no unit, not a wall, not a hole unless airborne); JUMP / TELEPORT only the landing cell. Walking still only takes shortest (Manhattan) paths: to get past an obstacle, step around it or jump.
+- **Airborne**: `StatusEffect.airborne` (Flying has it). `STEPPED` events carry `airborne`, so terrain can ignore flyers.
+- **Behaviour**: terrain whose script overrides `reacts_to` gets events after unit and cell statuses (`BattleState.terrain_instances`, row by row).
+- **Visibility**: `BattleState.can_see(viewer_team, unit)`. AI: simulates on a copy where enemies it can't see are absent, and with no enemy in sight heads for the middle of the board. AI approach distance = walking steps around rocks/holes. View: hidden enemies aren't drawn, have no hover info, odds or floating text, and their log lines are skipped; your own hidden creatures are drawn see-through.
+- **Not yet**: `blocks_lines`, `ends_movement`, `occupant_modifiers`, tile art (each terrain has a placeholder `color`; `tile` takes the art), the AI simulating `end_turn()` for end-of-turn terrain.
 
 ## Idea
 Terrain = **a status for its behavior, a tile for its properties.**
