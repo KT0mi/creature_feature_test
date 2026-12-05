@@ -1,12 +1,18 @@
 [gd_resource type="Resource" script_class="TerrainDef" format=3 uid="uid://uh5lqns7o0e0"]
 
+[ext_resource type="Script" uid="uid://dphwgvxb11pqn" path="res://core/battle/terrain/map/biome.gd" id="1_pe51c"]
 [ext_resource type="Script" uid="uid://cjxigsr6yqdis" path="res://core/battle/terrain/terrain_def.gd" id="1_ypaih"]
+[ext_resource type="Script" uid="uid://f2bmocui4p45" path="res://core/battle/terrain/terrain_tiles.gd" id="2_7mkx4"]
+
+[sub_resource type="Resource" id="Resource_bh2ff"]
+script = ExtResource("2_7mkx4")
+metadata/_custom_type_script = "uid://f2bmocui4p45"
 
 [resource]
 script = ExtResource("1_ypaih")
 symbol = "#"
 ground = 2
-color = Color(0.24705882, 0.22745098, 0.24705882, 1)
+tiles = SubResource("Resource_bh2ff")
 id = &"rock"
 name = "Rock"
 metadata/_custom_type_script = "uid://cjxigsr6yqdis"

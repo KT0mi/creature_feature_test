@@ -7,13 +7,6 @@
 script = ExtResource("1_c7qjm")
 id = &"meadow"
 name = "Meadow"
-<<<<<<< HEAD
-biome = &"grassland"
-rows = PackedStringArray("ggggggg", ".gggg..", ".......", "...#...", ".......", "..gggg.", "ggggggg")
-=======
 biome = ExtResource("2_biome")
-rows = PackedStringArray("ggggggg", ".gggg..", ".......", "...#...", ".......", ".ggggg.", "ggggggg")
->>>>>>> origin/claude/terrain-verticality
-spawns_team_0 = Array[Vector2i]([Vector2i(0, 3), Vector2i(0, 5), Vector2i(0, 1)])
-spawns_team_1 = Array[Vector2i]([Vector2i(6, 3), Vector2i(6, 1), Vector2i(6, 5)])
+rows = PackedStringArray(".....", ".....", ".....", ".....", ".....")
 metadata/_custom_type_script = "uid://dpmgi0gntughs"
