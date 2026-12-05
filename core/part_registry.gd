@@ -22,6 +22,8 @@ const MATERIALS_DIR := "res://creatures/materials/"
 ## Battle terrain (TerrainDef) and maps (BattleMap).
 const TERRAIN_DIR := "res://creatures/terrain/"
 const MAPS_DIR := "res://creatures/maps/"
+## Biomes (Biome): background, music; terrains' looks per biome.
+const BIOMES_DIR := "res://creatures/biomes/"
 ## AttributeRecipe .tres files (attributes from conditions, e.g. Blind).
 const ATTRIBUTE_RECIPES_DIR := "res://creatures/recipes/attribute_recipes/"
 ## Name of the sub-folder (next to a part's .tres) that holds its patterns.
@@ -63,6 +65,8 @@ var terrains: Dictionary = {}
 var terrain_by_symbol: Dictionary = {}
 ## BattleMap by id.
 var maps: Dictionary = {}
+## Biome by id.
+var biomes: Dictionary = {}
 
 
 func _ready() -> void:
@@ -175,9 +179,9 @@ func reload() -> void:
 				recipes[k] = []
 			recipes[k].append(res)
 	
-	print("PartRegistry: %d parts, %d palettes, %d materials, %d cards, %d statuses, %d terrains, %d maps, %d recipe pairs, patterns: %s."
+	print("PartRegistry: %d parts, %d palettes, %d materials, %d cards, %d statuses, %d terrains, %d maps, %d biomes, %d recipe pairs, patterns: %s."
 		% [parts.size(), palettes.size(), materials.size(), cards.size(), statuses.size(), terrains.size(),
-		maps.size(), recipes.size(), pattern_names])
+		maps.size(), biomes.size(), recipes.size(), pattern_names])
 
 ## Terrain first (maps are checked against it). Terrain needs a unique id
 ## and a unique one-character symbol; maps are checked for unknown symbols
@@ -186,6 +190,17 @@ func _load_terrain_and_maps() -> void:
 	terrains.clear()
 	terrain_by_symbol.clear()
 	maps.clear()
+	biomes.clear()
+	var biome_paths := _find_tres(BIOMES_DIR)
+	biome_paths.sort()
+	for path in biome_paths:
+		var res := load(path)
+		if not res is Biome:
+			continue
+		if res.id == &"" or biomes.has(res.id):
+			push_error("Biome without id, or duplicate id '%s': %s" % [res.id, path])
+		else:
+			biomes[res.id] = res
 	var paths := _find_tres(TERRAIN_DIR)
 	paths.sort()
 	for path in paths:

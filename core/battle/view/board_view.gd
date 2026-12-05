@@ -41,6 +41,9 @@ var cell_labels: Dictionary = {}
 ## The battle being shown: its size and terrain (set_state). Without one,
 ## a plain Grid.SIZE x Grid.SIZE board.
 var state: BattleState
+## The map's biome: which look each terrain uses (TerrainDef.tiles_for).
+## Null = every terrain's default look.
+var biome: Biome
 
 
 ## Shows `p_state`'s board (size and terrain).
@@ -203,26 +206,42 @@ func _notched_corners(t: TerrainDef, cell: Vector2i, sides: Array[bool]) -> Arra
 ## placeholder (which joins up the same way).
 func _draw_cell(cell: Vector2i) -> void:
 	var t: TerrainDef = state.terrain_at(cell) if state else null
-	if t and t.autotile:
-		_draw_autotile(cell, t)
+	var look: TerrainTiles = t.tiles_for(biome) if t else null
+	if look and look.autotile:
+		_draw_autotile(cell, t, look)
 		return
-	var tex: Texture2D = t.tile if t and t.tile else tile_texture
+	var tex: Texture2D = tile_texture
+	if look and look.tile:
+		# The tile, or one of its variants (fixed per cell).
+		var v := look.variant_index(cell)
+		tex = look.tile if v == 0 else look.variants[v - 1]
 	if tex:
-		draw_texture(tex, cell_top(cell) - Vector2(cell_size.x / 2.0, 0).floor())
+		draw_texture(tex, _art_position(cell, Vector2(tex.get_size())))
 		return
-	_draw_placeholder(cell, t)
+	_draw_placeholder(cell, t, look)
+
+
+## Where art of `size` goes on `cell`: centred on the cell, bottom-aligned
+## with its diamond (art taller than a cell rises above it).
+func _art_position(cell: Vector2i, size: Vector2) -> Vector2:
+	var box := cell_top(cell) - Vector2(cell_size.x / 2.0, 0)
+	return (box + Vector2((cell_size.x - size.x) / 2.0, cell_size.y - size.y)).floor()
 
 
 ## The 9-piece sheet: base, then the sides that don't join, then the
 ## corners that need a notch. Pieces taller than a cell are bottom-aligned.
-func _draw_autotile(cell: Vector2i, t: TerrainDef) -> void:
-	var sheet := t.autotile
+func _draw_autotile(cell: Vector2i, t: TerrainDef, look: TerrainTiles) -> void:
+	var sheet: Texture2D = look.autotile
 	var piece := (Vector2(sheet.get_size()) / 3.0).floor()
-	var box := cell_top(cell) - Vector2(cell_size.x / 2.0, 0)
-	var at := (box + Vector2((cell_size.x - piece.x) / 2.0, cell_size.y - piece.y)).floor()
+	var at := _art_position(cell, piece)
 	var draw_piece := func(slot: Vector2i) -> void:
 		draw_texture_rect_region(sheet, Rect2(at, piece), Rect2(Vector2(slot) * piece, piece))
-	draw_piece.call(BASE_PIECE)
+	# The base, or one of the variants instead (fixed per cell).
+	var v := look.variant_index(cell)
+	if v == 0:
+		draw_piece.call(BASE_PIECE)
+	else:
+		draw_texture(look.variants[v - 1], _art_position(cell, Vector2(look.variants[v - 1].get_size())))
 	var sides := _joined_sides(t, cell)
 	for i in 4:
 		if not sides[i]:
@@ -238,9 +257,9 @@ func _draw_autotile(cell: Vector2i, t: TerrainDef) -> void:
 ## patch of grass reads as one patch, and cells stay countable). A
 ## hole is dark, with a wall face along its back sides that don't join and a
 ## lighter lip along its front ones, plus a little wall at a back notch.
-func _draw_placeholder(cell: Vector2i, t: TerrainDef) -> void:
+func _draw_placeholder(cell: Vector2i, t: TerrainDef, look: TerrainTiles) -> void:
 	var d := diamond(cell)  # top, right, bottom, left
-	var base := t.color if t else COLOR_LIGHT
+	var base: Color = look.color if look else COLOR_LIGHT
 	var hole := t != null and t.ground == TerrainDef.Ground.HOLE
 	var fill := Color(0.05, 0.04, 0.06) if hole else (base if (cell.x + cell.y) % 2 == 0 else base.darkened(0.12))
 	draw_colored_polygon(d, fill)

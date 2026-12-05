@@ -20,9 +20,10 @@ extends Resource
 ## Stable unique id.
 @export var id: StringName
 @export var name: String
-## Optional: what kind of place it is ("swamp", "volcano"), for picking
-## maps by area later.
-@export var biome: StringName
+## Where it is (Biome, res://creatures/biomes/): the background and music
+## around the board, and which look each terrain uses (its biome_tiles).
+## Empty: the default look and background.
+@export var biome: Biome
 ## Relative chance of being picked when maps are chosen at random.
 @export var weight: float = 1.0
 @export var rows: PackedStringArray = PackedStringArray([".....", ".....", ".....", ".....", "....."])

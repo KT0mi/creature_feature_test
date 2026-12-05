@@ -38,6 +38,12 @@ BattleMap (Resource, res://creatures/maps/)
 - `BattleRules.new_battle(..., map)` places units on the map's spawn cells instead of the fixed columns.
 - Deterministic like everything else: the map is chosen from the battle seed.
 
+## Biomes
+`Biome` (`core/battle/terrain/map/biome.gd`), library `res://creatures/biomes/` (the registry checks ids): what a place looks and sounds like around the board.
+- `background` (a picture covering the screen) or `background_colors` (the scrolling checker's two colours), `music` (looped during battles there); more biome-wide things can go here later (ambient tint, weather, which creatures appear).
+- `BattleMap.biome` points to one; terrains can have a look per biome (`TerrainDef.biome_tiles`, see [[Terrain]]).
+- Biomes so far: **Grassland** (the pink checker; Meadow) and **Mountains** (an example, grey-blue checker; Ravine).
+
 ## Tools
 **Map editor (implemented)**: select a map `.tres` and a panel appears on top of the inspector (`addons/creature_tools/map/`):
 - tool buttons: one per terrain (its symbol, name, colour; hover for its description), then **Spawn A** / **Spawn B**;

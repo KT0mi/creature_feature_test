@@ -27,11 +27,16 @@ Pending feature. Builds on statuses on cells ([[Statuses and Attributes#Statuses
 - **AI**: see [[AI and Balance Testing#Hidden enemies]].
 - **Not yet**: `blocks_lines`, `ends_movement`, `occupant_modifiers`, tile art (each terrain has a placeholder `color`; `tile` takes the art), the AI simulating `end_turn()` for end-of-turn terrain.
 
-## Tile art and autotiling
-Each terrain can be drawn three ways (Board view group of its `.tres`), first match wins:
-1. **`autotile`**: a **9-piece sheet**, so cells of the same terrain **join up** (a 2×2 hole reads as one pit);
-2. **`tile`**: one picture per cell, the same everywhere;
-3. nothing: a placeholder in the terrain's `color` (it joins up the same way as an autotile).
+## Tile art, biomes and autotiling
+A terrain's **behaviour** stays on its `TerrainDef`; its **look** is a `TerrainTiles` (`core/battle/terrain/terrain_tiles.gd`):
+- `TerrainDef.tiles`: the default look; `TerrainDef.biome_tiles`: `Biome → TerrainTiles`, its look in particular biomes (a plain in the mountains isn't a plain in the grassland). A biome without an entry uses the default. All of a terrain's art stays together in its `.tres`.
+- The board draws each terrain in the map's biome (`BattleMap.biome`, see [[Battle Maps]]).
+- A `TerrainTiles` is drawn as, first match wins:
+  1. **`autotile`**: a **9-piece sheet**, so cells of the same terrain **join up** (a 2×2 hole reads as one pit);
+  2. **`tile`**: one picture per cell;
+  3. nothing: a placeholder in its `color` (it joins up the same way as an autotile).
+- **`variants`**: extra looks for the plain middle (alternatives to the sheet's base piece, or to the tile), one cell each; every cell picks one from its position (always the same, no flicker), so big areas don't look stamped.
+- **Preview tool**: selecting a terrain (or a TerrainTiles) shows the **Terrain tiles** panel on top of the inspector: pick the look (default or a biome's), see the sheet cut into its labelled pieces (empty ones marked) and the variants, warnings (sheet not 3 × 3, pieces not the cell's width) and a live preview board with test patterns (shapes, a big field, a checkerboard).
 
 **The 9-piece sheet**: one PNG, 3 × 3 pieces, each piece **one cell** (the board's `cell_size`, now 128 × 64, so the sheet is 384 × 192). A piece may be taller than a cell (a rock's top); it's then drawn bottom-aligned. Each piece sits where it shows on the cell:
 ```

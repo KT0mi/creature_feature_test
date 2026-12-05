@@ -1,12 +1,18 @@
 [gd_resource type="Resource" script_class="TerrainDef" format=3 uid="uid://d3m6l5lx6nc13"]
 
 [ext_resource type="Script" uid="uid://cjxigsr6yqdis" path="res://core/battle/terrain/terrain_def.gd" id="1_e3011"]
+[ext_resource type="Script" uid="uid://f2bmocui4p45" path="res://core/battle/terrain/terrain_tiles.gd" id="tiles_script"]
+
+[sub_resource type="Resource" id="TerrainTiles_default"]
+script = ExtResource("tiles_script")
+color = Color(0.45550084, 0.7985891, 0.22587752, 1)
+metadata/_custom_type_script = "uid://f2bmocui4p45"
 
 [resource]
 script = ExtResource("1_e3011")
+tiles = SubResource("TerrainTiles_default")
 symbol = "g"
 hides_occupant = true
-color = Color(0.45550084, 0.7985891, 0.22587752, 1)
 id = &"tall_grass"
 name = "Tall Grass"
 description = "A creature here is invisible to its enemies unless one of them is right next to it."

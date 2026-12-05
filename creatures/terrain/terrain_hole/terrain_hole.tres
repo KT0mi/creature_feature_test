@@ -2,14 +2,20 @@
 
 [ext_resource type="Script" uid="uid://cjxigsr6yqdis" path="res://core/battle/terrain/terrain_def.gd" id="1_xq6p7"]
 [ext_resource type="Texture2D" uid="uid://qsc3numngn6g" path="res://creatures/terrain/terrain_hole/terrain_hole.png" id="2_v6kox"]
+[ext_resource type="Script" uid="uid://f2bmocui4p45" path="res://core/battle/terrain/terrain_tiles.gd" id="tiles_script"]
+
+[sub_resource type="Resource" id="TerrainTiles_default"]
+script = ExtResource("tiles_script")
+tile = ExtResource("2_v6kox")
+color = Color(0.050980393, 0.05490196, 0.0627451, 1)
+metadata/_custom_type_script = "uid://f2bmocui4p45"
 
 [resource]
 script = ExtResource("1_xq6p7")
+tiles = SubResource("TerrainTiles_default")
 symbol = "o"
 ground = 1
 collision_multiplier = 2.0
-tile = ExtResource("2_v6kox")
-color = Color(0.050980393, 0.05490196, 0.0627451, 1)
 id = &"hole"
 name = "Hole"
 metadata/_custom_type_script = "uid://cjxigsr6yqdis"

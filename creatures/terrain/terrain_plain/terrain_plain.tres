@@ -1,10 +1,16 @@
 [gd_resource type="Resource" script_class="TerrainDef" format=3 uid="uid://cqy00a7717gw2"]
 
 [ext_resource type="Script" uid="uid://cjxigsr6yqdis" path="res://core/battle/terrain/terrain_def.gd" id="1_rq67x"]
+[ext_resource type="Script" uid="uid://f2bmocui4p45" path="res://core/battle/terrain/terrain_tiles.gd" id="tiles_script"]
+
+[sub_resource type="Resource" id="TerrainTiles_default"]
+script = ExtResource("tiles_script")
+color = Color(0.26530844, 0.58406377, 0.24431938, 1)
+metadata/_custom_type_script = "uid://f2bmocui4p45"
 
 [resource]
 script = ExtResource("1_rq67x")
-color = Color(0.26530844, 0.58406377, 0.24431938, 1)
+tiles = SubResource("TerrainTiles_default")
 id = &"plain"
 name = "Plain"
 metadata/_custom_type_script = "uid://cjxigsr6yqdis"
