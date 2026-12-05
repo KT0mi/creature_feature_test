@@ -124,6 +124,7 @@ func _start_battle() -> void:
 		terrain = PartRegistry.map_terrain(m)
 	rules = BattleRules.new_battle(profiles[0], profiles[1], battle_seed, names[0], names[1], m, terrain)
 	board.set_state(rules.state)
+	_apply_biome(m.biome if m else null)
 	# Center the board's bounding box on board_origin's x (any map size).
 	_place_board()
 	var genomes: Array[Genome] = []
@@ -163,6 +164,38 @@ func _place_board() -> void:
 	if rules != null:
 		for u in _views:
 			_views[u].sync(PLAYER_TEAM)
+
+## The map's biome around the board: which look each terrain uses, the
+## background (its picture, else its checker colours) and its music. No
+## biome: the defaults.
+func _apply_biome(biome: Biome) -> void:
+	board.biome = biome
+	board.queue_redraw()
+	if biome == null:
+		return
+	var checker := get_node_or_null("CanvasLayer/ColorRect")
+	if checker and biome.background_colors.size() >= 2:
+		checker.color_a = biome.background_colors[0]
+		checker.color_b = biome.background_colors[1]
+	if biome.background:
+		# Above the checker, behind everything else; covers the screen.
+		var layer := CanvasLayer.new()
+		layer.layer = -9
+		add_child(layer)
+		var picture := TextureRect.new()
+		picture.texture = biome.background
+		picture.set_anchors_preset(Control.PRESET_FULL_RECT)
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(picture)
+	if biome.music:
+		var player := AudioStreamPlayer.new()
+		player.stream = biome.music
+		add_child(player)
+		player.finished.connect(player.play)  # loop, whatever the import settings
+		player.play()
+
 
 func _profiles(list: Array[Genome]) -> Array[CombatProfile]:
 	var out: Array[CombatProfile] = []

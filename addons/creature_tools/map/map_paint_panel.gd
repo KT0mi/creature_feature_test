@@ -213,6 +213,7 @@ func _refresh_preview(reg: Node) -> void:
 	var state := BattleState.new()
 	state.set_terrain(_map.size(), reg.map_terrain(_map))
 	_preview_board.set_state(state)
+	_preview_board.biome = _map.biome  # each terrain's look in the map's biome
 	var labels := {}
 	for team in 2:
 		var spawns := _map.spawns(team)

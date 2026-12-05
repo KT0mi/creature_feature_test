@@ -27,6 +27,34 @@ Pending feature. Builds on statuses on cells ([[Statuses and Attributes#Statuses
 - **AI**: see [[AI and Balance Testing#Hidden enemies]].
 - **Not yet**: `blocks_lines`, `ends_movement`, `occupant_modifiers`, tile art (each terrain has a placeholder `color`; `tile` takes the art), the AI simulating `end_turn()` for end-of-turn terrain.
 
+## Tile art, biomes and autotiling
+A terrain's **behaviour** stays on its `TerrainDef`; its **look** is a `TerrainTiles` (`core/battle/terrain/terrain_tiles.gd`):
+- `TerrainDef.tiles`: the default look; `TerrainDef.biome_tiles`: `Biome → TerrainTiles`, its look in particular biomes (a plain in the mountains isn't a plain in the grassland). A biome without an entry uses the default. All of a terrain's art stays together in its `.tres`.
+- The board draws each terrain in the map's biome (`BattleMap.biome`, see [[Battle Maps]]).
+- A `TerrainTiles` is drawn as, first match wins:
+  1. **`autotile`**: a **9-piece sheet**, so cells of the same terrain **join up** (a 2×2 hole reads as one pit);
+  2. **`tile`**: one picture per cell;
+  3. nothing: a placeholder in its `color` (it joins up the same way as an autotile).
+- **`variants`**: extra looks for the plain middle (alternatives to the sheet's base piece, or to the tile), one cell each; every cell picks one from its position (always the same, no flicker), so big areas don't look stamped.
+- **Verticality**: tiles can be little **iso-cubes** (a top face, the plane units stand on, and side faces below it). `TerrainTiles.plane_center` = the pixel of the art (and of each sheet piece) at the **middle of the top face**: it goes on the cell's centre. (-1, -1) = flat art (centred, plane at the bottom). Cells are drawn back to front, so a cube's front faces show only where the cell in front of it is missing.
+- **Holes draw nothing**: the front faces of the cubes behind a hole are its far wall, the cubes in front hide the near one, and the background shows at the bottom (give the hole a darker, lower tile if you want a floor). Placeholders are cubes too (`BoardView.PLACEHOLDER_DEPTH`).
+- **Autotile layers**: the sheet's **top row** (NW side, top corner, NE side: the north pieces) is drawn **behind** the base (z −1), then the base, then the middle row's corners, then the **bottom row** in front.
+- **Preview tool**: selecting a terrain (or a TerrainTiles) shows the **Terrain tiles** panel on top of the inspector: pick the look (default or a biome's), see the **plane** on the art (the cell's diamond where `plane_center` puts it; **click the art to set it**, undoable; **Flat** resets it), the sheet cut into its labelled pieces (empty ones marked) and the variants, warnings (sheet not 3 × 3, pieces not the cell's width) and a live preview board with test patterns (shapes, a big field, a checkerboard).
+
+**The 9-piece sheet**: one PNG, 3 × 3 pieces, all pieces the same size, each one cell wide (the board's `cell_size`, now 128 × 64) and as tall as the art needs (a cube with 64 px faces: 128 × 128 pieces, a 384 × 384 sheet); every piece is placed by `plane_center`, like a tile. Each piece sits where it shows on the cell:
+```
+[ NW side     ][ top corner    ][ NE side      ]
+[ left corner ][ base          ][ right corner ]
+[ SW side     ][ bottom corner ][ SE side      ]
+```
+- **base**: always drawn: what's seamless between joined cells (a pit: the darkness; grass: the grass).
+- **sides**: drawn where the neighbour across that side **doesn't** join. A pit's **back** sides (NW, NE) are its far walls going down; its **front** sides (SW, SE) only the lip of the near rim (you can't see the near wall).
+- **corners**: drawn where **both** sides around the corner join but the **diagonal** cell doesn't: they fill the notch on the inside of a bend (e.g. the top corner: the end of the far wall).
+- Neighbours, on the grid: NE side = (x, y−1), SE = (x+1, y), SW = (x, y+1), NW = (x−1, y); corners: top = (x−1, y−1), right = (x+1, y−1), bottom = (x+1, y+1), left = (x−1, y+1). Off the board never joins.
+- `connects_with`: other terrain ids that count as "the same" (e.g. a "deep hole" joining "hole").
+- Pieces you leave empty draw nothing; every combination of neighbours (256) comes out of these 9.
+- The board draws back to front, so taller pieces overlap the cells behind them. The map editor's preview uses the same drawing.
+
 ## Idea
 Terrain = **a status for its behavior, a tile for its properties.**
 

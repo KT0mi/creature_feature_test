@@ -42,11 +42,35 @@ enum Ground {
 @export_range(0, 5) var reveal_distance: int = 1
 
 @export_group("Board view")
-## Drawn on the cell (one cell's size, the board's diamond). Optional.
-@export var tile: Texture2D
-## Placeholder colour of the cell while there's no tile art.
-@export var color: Color = Color(0.33, 0.36, 0.42)
+## How this terrain looks (TerrainTiles: tile / 9-piece autotile / variants
+## / placeholder colour): the default, used in any biome without its own.
+@export var tiles: TerrainTiles
+## Its look in particular biomes: Biome -> TerrainTiles (a plain in the
+## mountains isn't a plain in the grassland). Biomes not listed use `tiles`.
+@export var biome_tiles: Dictionary[Biome, TerrainTiles] = {}
+## Terrain ids this one joins up with, besides itself (e.g. a "deep hole"
+## joining "hole"), for autotiling. Off the board never joins.
+@export var connects_with: Array[StringName] = []
 @export_group("")
+
+
+## This terrain's look in `biome`: its own entry in biome_tiles (matched by
+## the resource, or by id in case the biome was loaded twice), else the
+## default `tiles` (null if there's none).
+func tiles_for(biome: Biome) -> TerrainTiles:
+	if biome != null:
+		if biome_tiles.has(biome):
+			return biome_tiles[biome]
+		for b in biome_tiles:
+			if b != null and b.id == biome.id:
+				return biome_tiles[b]
+	return tiles
+
+
+## Does a cell of this terrain join up with a neighbour of `other` (same
+## terrain, or listed in connects_with)?
+func connects_to(other: TerrainDef) -> bool:
+	return other != null and (other == self or other.id == id or connects_with.has(other.id))
 
 
 ## True if this terrain reacts to events (a script overrides reacts_to),

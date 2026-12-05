@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="Biome" format=3]
+
+[ext_resource type="Script" uid="uid://dphwgvxb11pqn" path="res://core/battle/terrain/map/biome.gd" id="1_biome"]
+
+[resource]
+script = ExtResource("1_biome")
+id = &"mountains"
+name = "Mountains"
+description = "Rocky heights: an example biome (placeholder colours)."
+background_colors = PackedColorArray(0.42, 0.46, 0.55, 1, 0.55, 0.6, 0.68, 1)
+metadata/_custom_type_script = "uid://dphwgvxb11pqn"

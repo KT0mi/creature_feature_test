@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="Biome" format=3]
+
+[ext_resource type="Script" uid="uid://dphwgvxb11pqn" path="res://core/battle/terrain/map/biome.gd" id="1_biome"]
+
+[resource]
+script = ExtResource("1_biome")
+id = &"grassland"
+name = "Grassland"
+description = "Open meadows and tall grass."
+background_colors = PackedColorArray(0.85, 0.49300006, 0.55845004, 1, 0.85, 0.75055003, 0.73950005, 1)
+metadata/_custom_type_script = "uid://dphwgvxb11pqn"
