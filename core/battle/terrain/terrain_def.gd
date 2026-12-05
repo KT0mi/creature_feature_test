@@ -67,6 +67,13 @@ func tiles_for(biome: Biome) -> TerrainTiles:
 	return tiles
 
 
+## The colour that stands for this terrain in `biome` (its look's
+## placeholder colour), for tools and lists: grey if it has no look.
+func color_for(biome: Biome) -> Color:
+	var look := tiles_for(biome)
+	return look.color if look else Color(0.5, 0.5, 0.5)
+
+
 ## Does a cell of this terrain join up with a neighbour of `other` (same
 ## terrain, or listed in connects_with)?
 func connects_to(other: TerrainDef) -> bool:

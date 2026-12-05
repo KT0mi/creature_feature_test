@@ -85,7 +85,8 @@ func _build_ui() -> void:
 	for sym in symbols:
 		var t: TerrainDef = reg.terrain_by_symbol.get(sym) if reg else null
 		var label := "%s  %s" % [sym, t.name if t and t.name != "" else (String(t.id) if t else "plain")]
-		tools.add_child(_tool_button(sym, label, t.color if t else Color.GRAY,
+		# Its colour in this map's biome (the look lives on TerrainTiles).
+		tools.add_child(_tool_button(sym, label, t.color_for(_map.biome) if t else Color.GRAY,
 			t.description if t else ""))
 	tools.add_child(_tool_button(SPAWN_TOOLS[0], "Spawn A (you)", MapGrid.SPAWN_COLORS[0],
 		"Team 0's start cells, in creature order: click to add, click again to remove."))
