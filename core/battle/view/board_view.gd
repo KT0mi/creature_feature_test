@@ -151,33 +151,33 @@ func _draw_cell(cell: Vector2i) -> void:
 	if t == null:
 		return
 	var c := cell_center(cell)
-	match t.ground:
-		TerrainDef.Ground.WALL:
-			# A low block: the cell's diamond raised, with two darker sides.
-			var lift := Vector2(0, -14)
-			var d := _inset(cell, 10.0)
-			draw_colored_polygon(PackedVector2Array([d[3], d[2], d[2] + lift, d[3] + lift]), base.darkened(0.3))
-			draw_colored_polygon(PackedVector2Array([d[2], d[1], d[1] + lift, d[2] + lift]), base.darkened(0.45))
-			var top := PackedVector2Array()
-			for p in d:
-				top.append(p + lift)
-			draw_colored_polygon(top, base.lightened(0.25))
-		TerrainDef.Ground.HOLE:
-			# A pit: a darker inner diamond with a lighter rim at the back.
-			draw_colored_polygon(_inset(cell, 8.0), Color(0, 0, 0, 0.8))
-			var d := _inset(cell, 8.0)
-			draw_polyline(PackedVector2Array([d[3], d[0], d[1]]), base.lightened(0.3), 2.0)
-	if t.hides_occupant:
-		# Grass tufts: little V shapes.
-		for o in [Vector2(-34, -4), Vector2(-8, -14), Vector2(20, -2), Vector2(-14, 12), Vector2(36, 8), Vector2(8, 16)]:
-			var p: Vector2 = c + o
-			draw_polyline(PackedVector2Array([p + Vector2(-5, -9), p, p + Vector2(5, -9)]), base.lightened(0.35), 2.0)
-	elif t.ground == TerrainDef.Ground.OPEN and t.has_behaviour():
-		# Something lives here (brambles): little thorny crosses.
-		for o in [Vector2(-30, -2), Vector2(0, -14), Vector2(28, 0), Vector2(0, 14)]:
-			var p: Vector2 = c + o
-			draw_line(p + Vector2(-5, -4), p + Vector2(5, 4), base.lightened(0.4), 2.0)
-			draw_line(p + Vector2(-5, 4), p + Vector2(5, -4), base.lightened(0.4), 2.0)
+	#match t.ground:
+		#TerrainDef.Ground.WALL:
+			## A low block: the cell's diamond raised, with two darker sides.
+			#var lift := Vector2(0, -14)
+			#var d := _inset(cell, 10.0)
+			#draw_colored_polygon(PackedVector2Array([d[3], d[2], d[2] + lift, d[3] + lift]), base.darkened(0.3))
+			#draw_colored_polygon(PackedVector2Array([d[2], d[1], d[1] + lift, d[2] + lift]), base.darkened(0.45))
+			#var top := PackedVector2Array()
+			#for p in d:
+				#top.append(p + lift)
+			#draw_colored_polygon(top, base.lightened(0.25))
+		#TerrainDef.Ground.HOLE:
+			## A pit: a darker inner diamond with a lighter rim at the back.
+			#draw_colored_polygon(_inset(cell, 8.0), Color(0, 0, 0, 0.8))
+			#var d := _inset(cell, 8.0)
+			#draw_polyline(PackedVector2Array([d[3], d[0], d[1]]), base.lightened(0.3), 2.0)
+	#if t.hides_occupant:
+		## Grass tufts: little V shapes.
+		#for o in [Vector2(-34, -4), Vector2(-8, -14), Vector2(20, -2), Vector2(-14, 12), Vector2(36, 8), Vector2(8, 16)]:
+			#var p: Vector2 = c + o
+			#draw_polyline(PackedVector2Array([p + Vector2(-5, -9), p, p + Vector2(5, -9)]), base.lightened(0.35), 2.0)
+	#elif t.ground == TerrainDef.Ground.OPEN and t.has_behaviour():
+		## Something lives here (brambles): little thorny crosses.
+		#for o in [Vector2(-30, -2), Vector2(0, -14), Vector2(28, 0), Vector2(0, 14)]:
+			#var p: Vector2 = c + o
+			#draw_line(p + Vector2(-5, -4), p + Vector2(5, 4), base.lightened(0.4), 2.0)
+			#draw_line(p + Vector2(-5, 4), p + Vector2(5, -4), base.lightened(0.4), 2.0)
 
 
 func _outline(cell: Vector2i, color: Color, width: float) -> void:

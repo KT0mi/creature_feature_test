@@ -14,9 +14,11 @@ const JUMP_TIME := 0.2
 const PUSH_STEP_TIME := 0.08
 
 
-## Top corner of the board. y 150 keeps the whole board between the top
-## bar (48 px) and the card hands at the bottom.
-@export var board_origin := Vector2(540, 150)
+## Size of one board cell (the isometric diamond's box), so the tile art's
+## size. The board is centred in the room the HUD leaves (between the top
+## bar and the cards), whatever the screen's shape; 80 x 40 fits maps up to
+## about 7 x 7 at the game's 960 x 540.
+@export var cell_size := Vector2i(80, 40)
 ## The battle UI's art (BattleUISkin); empty = placeholders.
 @export var ui_skin: BattleUISkin
 ## The map to fight on. Empty = one of the maps in res://creatures/maps/,
@@ -67,7 +69,7 @@ static func open(tree: SceneTree, a: Array[Genome], b: Array[Genome], seed: int)
 
 func _ready() -> void:
 	board = BoardView.new()
-	board.position = board_origin
+	board.cell_size = cell_size
 	add_child(board)
 	# Units are y-sorted: creatures on rows nearer the camera draw on top.
 	_units_root = Node2D.new()
@@ -86,7 +88,9 @@ func _ready() -> void:
 	hud.rematch_pressed.connect(func(): BattleScene.open(get_tree(), genomes_a, genomes_b, battle_seed + 1))
 	hud.back_pressed.connect(func(): get_tree().change_scene_to_file(LAB_PATH))
 	
-	camera.position = Vector2(get_viewport_rect().size / 2.0)
+	# The screen's size can change at any time (fullscreen <-> window, a
+	# phone turning; aspect "expand" makes the game area follow): re-centre.
+	get_viewport().size_changed.connect(_place_board)
 	
 	if genomes_a.is_empty() or genomes_b.is_empty():
 		_random_matchup()
@@ -121,8 +125,7 @@ func _start_battle() -> void:
 	rules = BattleRules.new_battle(profiles[0], profiles[1], battle_seed, names[0], names[1], m, terrain)
 	board.set_state(rules.state)
 	# Center the board's bounding box on board_origin's x (any map size).
-	var box := board.board_rect()
-	board.position = Vector2(floorf(board_origin.x - (box.position.x + box.size.x / 2.0)), board_origin.y)
+	_place_board()
 	var genomes: Array[Genome] = []
 	genomes.append_array(genomes_a)
 	genomes.append_array(genomes_b)
@@ -141,7 +144,25 @@ func _start_battle() -> void:
 	await _play(rules.start())
 	_next()
 
-
+## Centres the board in the room the HUD leaves for it, and the camera on
+## the screen (so world and screen coordinates match). Creatures follow.
+func _place_board() -> void:
+	var view := get_viewport_rect().size
+	camera.position = (view / 2.0).floor()
+	if hud == null or board == null:
+		return
+	var area := hud.board_area()
+	var box := board.board_rect()
+	var at := area.get_center() - (box.position + box.size / 2.0)
+	# A board taller than the room starts at its top (cards may cover the
+	# front row a little) rather than under the top bar.
+	if box.size.y > area.size.y:
+		at.y = area.position.y - box.position.y
+	board.position = at.floor()
+	board.queue_redraw()
+	if rules != null:
+		for u in _views:
+			_views[u].sync(PLAYER_TEAM)
 
 func _profiles(list: Array[Genome]) -> Array[CombatProfile]:
 	var out: Array[CombatProfile] = []
@@ -521,8 +542,10 @@ func _refresh_cards() -> void:
 			"selected": slot == _selected_slot,
 		})
 	var attacks := u.played_this_turn.filter(func(c): return c.kind == BattleCard.Kind.ATTACK).size()
-	hud.set_cards(cards, "Cards %d/%d" % [u.played_this_turn.size(), CombatRules.MAX_CARDS_PER_TURN],
-		attacks >= CombatRules.MAX_ATTACKS_PER_TURN)
+	var _budget_txt := "Cards %d/%d" % [u.played_this_turn.size(), CombatRules.MAX_CARDS_PER_TURN]
+	if attacks >= CombatRules.MAX_ATTACKS_PER_TURN:
+		_budget_txt += " (Attack Used)"
+	hud.set_cards(cards, _budget_txt)
 
 
 ## Highlights: the selected card's targets, plus what hovering a target

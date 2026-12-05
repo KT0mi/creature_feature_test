@@ -13,8 +13,8 @@ extends Control
 signal card_pressed(slot: int)
 
 ## How far the hovered card / the selected card rise (px).
-const HOVER_LIFT := 24
-const SELECTED_LIFT := 32
+const HOVER_LIFT := 18
+const SELECTED_LIFT := 30
 ## Extra drop of the outer cards (px per card away from the middle): the arc.
 const ARC := 6
 ## Gap between cards when there's room; they overlap when there isn't.
@@ -28,7 +28,6 @@ var skin: BattleUISkin
 ## it's off by default; try 3-5 if you draw the cards with that in mind.
 var fan_degrees := 0.0
 
-var _title: Label
 var _views: Array[CardView] = []
 var _hovered := -1
 
@@ -37,16 +36,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = false
 	tooltip_text = " "  # enables _get_tooltip()
-	_title = Label.new()
-	_title.add_theme_font_size_override("font_size", 13)
-	_title.add_theme_color_override("font_outline_color", Color.BLACK)
-	_title.add_theme_constant_override("outline_size", 4)
-	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_title)
 
-
-func set_title(text: String) -> void:
-	_title.text = text
 
 
 ## Replaces the cards. `cards`: entries as in CardView.data.
@@ -76,9 +66,6 @@ func _notification(what: int) -> void:
 ## a bit lower (arc) and tilted (fan_degrees). Hovered / selected lift.
 func _layout() -> void:
 	var n := _views.size()
-	_title.position = Vector2(0, 0)
-	_title.size = Vector2(size.x, 18)
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if n == 0:
 		return
 	var w := CardView.SIZE.x

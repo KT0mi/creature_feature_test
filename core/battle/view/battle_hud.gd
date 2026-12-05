@@ -14,10 +14,14 @@ signal grit_pressed
 const BAR_HEIGHT := 48
 const TAB_WIDTH := 240
 const QUEUE_WIDTH := 480
-const HAND_WIDTH := 400
+## Widest a hand gets (on wide screens); narrower screens share out the
+## room left beside the centre column (cards overlap when they must).
+const HAND_WIDTH := 480
 const HAND_HEIGHT := 220  # title + lifted card room + card + bottom margin
-const HAND_MARGIN := 40   # from the screen's side
-const END_TURN_SIZE := Vector2(140, 44)
+const HAND_MARGIN := 16   # from the screen's side
+## Gap between each hand and the centre column (grit flame, End Turn).
+const CENTER_GAP := 10
+const END_TURN_SIZE := Vector2(100, 32)
 ## Placeholder bar color (mockup grey) and its bottom edge.
 const BAR_COLOR := Color(0.5, 0.5, 0.5)
 const BAR_EDGE := Color(0.1, 0.1, 0.1)
@@ -183,17 +187,23 @@ func _layout() -> void:
 	_bar.size = Vector2(screen.x, BAR_HEIGHT)
 	_info.place(Rect2(8, 0, TAB_WIDTH, BAR_HEIGHT), BAR_HEIGHT, screen.x)
 	_log.place(Rect2(screen.x - TAB_WIDTH - 8, 0, TAB_WIDTH, BAR_HEIGHT), BAR_HEIGHT, screen.x)
-	_queue.position = Vector2(mid - QUEUE_WIDTH / 2, 0)
-	_queue.size = Vector2(QUEUE_WIDTH, BAR_HEIGHT)
+	# The queue fills the bar between the two tabs (up to QUEUE_WIDTH).
+	var queue_width := minf(QUEUE_WIDTH, screen.x - 2 * (TAB_WIDTH + 16))
+	_queue.position = Vector2(floorf(mid - queue_width / 2), 0)
+	_queue.size = Vector2(queue_width, BAR_HEIGHT)
 	_turn_label.position = Vector2(mid - 200, BAR_HEIGHT + 2)
 	_turn_label.size = Vector2(400, 20)
 
-	# Bottom: the two hands at the sides, the grit flame and End Turn between.
+	# Bottom: the two hands at the sides, the grit flame and End Turn in a
+	# centre column between them. The hands share the width that's left (the
+	# screen's width varies: aspect "expand").
 	var hand_top := screen.y - HAND_HEIGHT
+	var center_width := maxf(_flame.size.x * GritFlame.HIT_RADIUS * 2.0, END_TURN_SIZE.x) + 2 * CENTER_GAP
+	var hand_width := floorf(minf(HAND_WIDTH, (screen.x - 2 * HAND_MARGIN - center_width) / 2.0))
 	_move_hand.position = Vector2(HAND_MARGIN, hand_top)
-	_move_hand.size = Vector2(HAND_WIDTH, HAND_HEIGHT)
-	_attack_hand.position = Vector2(screen.x - HAND_MARGIN - HAND_WIDTH, hand_top)
-	_attack_hand.size = Vector2(HAND_WIDTH, HAND_HEIGHT)
+	_move_hand.size = Vector2(hand_width, HAND_HEIGHT)
+	_attack_hand.position = Vector2(screen.x - HAND_MARGIN - hand_width, hand_top)
+	_attack_hand.size = Vector2(hand_width, HAND_HEIGHT)
 	_end_turn.size = END_TURN_SIZE
 	_end_turn.position = Vector2(mid - END_TURN_SIZE.x / 2, screen.y - END_TURN_SIZE.y - 10)
 	# The flame frame has empty corners around its circle (HIT_RADIUS): the
@@ -203,12 +213,22 @@ func _layout() -> void:
 	_flame.position = Vector2(mid - flame_size.x / 2, _end_turn.position.y - flame_size.y + circle_gap - 8)
 	_budget_label.position = Vector2(mid - 80, _flame.position.y + circle_gap - 20)
 	_budget_label.size = Vector2(160, 18)
-	_hint.position = Vector2(mid - 320, hand_top - 26)
+	# The hint sits under the turn line: the middle of the screen is the
+	# board's, the bottom the cards'.
+	_hint.position = Vector2(mid - 320, BAR_HEIGHT + 20)
 	_hint.size = Vector2(640, 20)
 
 	_result_panel.size = Vector2(320, 140)
 	_result_panel.position = (screen - _result_panel.size) / 2.0
 
+## The part of the screen left for the board: under the top bar and its
+## two text lines, above the resting cards (their tops). The battle scene
+## centres the board in it.
+func board_area() -> Rect2:
+	var screen := get_viewport_rect().size
+	var top := BAR_HEIGHT + 40.0
+	var bottom := screen.y - CardHand.BOTTOM_MARGIN - CardView.SIZE.y
+	return Rect2(0, top, screen.x, maxf(bottom - top, 1.0))
 
 ## I / L open and close the dropdowns (other keys belong to the scene).
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -286,14 +306,11 @@ func set_end_turn_enabled(on: bool) -> void:
 ##   { "slot", "name", "move" (bool), "kind", "summary",
 ##     "cooldown" (turns left), "playable", "selected" }
 ## `budget`: one line about the card budget ("1/2 cards, attack ready").
-## `attack_used`: the turn's attack is spent (shown on the attack hand).
-func set_cards(cards: Array, budget: String, attack_used := false) -> void:
+func set_cards(cards: Array, budget: String) -> void:
 	var moves := cards.filter(func(c): return c.get("move", false))
 	var attacks := cards.filter(func(c): return not c.get("move", false))
 	_move_hand.set_cards(moves)
 	_attack_hand.set_cards(attacks)
-	_move_hand.set_title("Move" if not moves.is_empty() else "")
-	_attack_hand.set_title(("Attack - used" if attack_used else "Attack") if not attacks.is_empty() else "")
 	_budget_label.text = budget
 	
 

@@ -5,7 +5,7 @@
 class_name CardView
 extends Control
 
-const SIZE := Vector2(112, 160)
+const SIZE := Vector2(96, 144)
 ## Placeholder colors.
 const MOVE_COLOR := Color(0.36, 0.5, 0.62)
 const ATTACK_COLOR := Color(0.62, 0.36, 0.34)
@@ -46,9 +46,7 @@ func _draw() -> void:
 	var font := skin.font if skin and skin.font else get_theme_default_font()
 	draw_string(font, Vector2(8, 19), str(data.get("name", "")), HORIZONTAL_ALIGNMENT_LEFT,
 		SIZE.x - 16, 13, Color.WHITE)
-	draw_string(font, Vector2(8, 96), str(data.get("kind", "")), HORIZONTAL_ALIGNMENT_LEFT,
-		SIZE.x - 16, 10, Color(1, 1, 1, 0.75))
-	draw_multiline_string(font, Vector2(8, 112), str(data.get("summary", "")),
+	draw_multiline_string(font, Vector2(8, 90), str(data.get("summary", "")),
 		HORIZONTAL_ALIGNMENT_LEFT, SIZE.x - 16, 10, 4, Color.WHITE)
 
 	# Cooldown badge, top right.

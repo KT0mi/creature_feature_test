@@ -7,6 +7,7 @@
 
 [node name="BattleScene" type="Node2D" unique_id=90263359]
 script = ExtResource("1_idkgt")
+cell_size = Vector2i(128, 64)
 ui_skin = ExtResource("2_rca61")
 map = ExtResource("3_8qdv8")
 
