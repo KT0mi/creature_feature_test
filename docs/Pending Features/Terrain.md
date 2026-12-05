@@ -27,6 +27,26 @@ Pending feature. Builds on statuses on cells ([[Statuses and Attributes#Statuses
 - **AI**: see [[AI and Balance Testing#Hidden enemies]].
 - **Not yet**: `blocks_lines`, `ends_movement`, `occupant_modifiers`, tile art (each terrain has a placeholder `color`; `tile` takes the art), the AI simulating `end_turn()` for end-of-turn terrain.
 
+## Tile art and autotiling
+Each terrain can be drawn three ways (Board view group of its `.tres`), first match wins:
+1. **`autotile`**: a **9-piece sheet**, so cells of the same terrain **join up** (a 2×2 hole reads as one pit);
+2. **`tile`**: one picture per cell, the same everywhere;
+3. nothing: a placeholder in the terrain's `color` (it joins up the same way as an autotile).
+
+**The 9-piece sheet**: one PNG, 3 × 3 pieces, each piece **one cell** (the board's `cell_size`, now 128 × 64, so the sheet is 384 × 192). A piece may be taller than a cell (a rock's top); it's then drawn bottom-aligned. Each piece sits where it shows on the cell:
+```
+[ NW side     ][ top corner    ][ NE side      ]
+[ left corner ][ base          ][ right corner ]
+[ SW side     ][ bottom corner ][ SE side      ]
+```
+- **base**: always drawn: what's seamless between joined cells (a pit: the darkness; grass: the grass).
+- **sides**: drawn where the neighbour across that side **doesn't** join. A pit's **back** sides (NW, NE) are its far walls going down; its **front** sides (SW, SE) only the lip of the near rim (you can't see the near wall).
+- **corners**: drawn where **both** sides around the corner join but the **diagonal** cell doesn't: they fill the notch on the inside of a bend (e.g. the top corner: the end of the far wall).
+- Neighbours, on the grid: NE side = (x, y−1), SE = (x+1, y), SW = (x, y+1), NW = (x−1, y); corners: top = (x−1, y−1), right = (x+1, y−1), bottom = (x+1, y+1), left = (x−1, y+1). Off the board never joins.
+- `connects_with`: other terrain ids that count as "the same" (e.g. a "deep hole" joining "hole").
+- Pieces you leave empty draw nothing; every combination of neighbours (256) comes out of these 9.
+- The board draws back to front, so taller pieces overlap the cells behind them. The map editor's preview uses the same drawing.
+
 ## Idea
 Terrain = **a status for its behavior, a tile for its properties.**
 

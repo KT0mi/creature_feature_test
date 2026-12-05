@@ -17,6 +17,9 @@ const COLOR_LIGHT := Color(0.33, 0.36, 0.42)
 const COLOR_DARK := Color(0.28, 0.31, 0.37)
 const COLOR_EDGE := Color(0.12, 0.13, 0.16)
 const COLOR_HOVER := Color(1.0, 0.9, 0.3)
+## Placeholder pits: their far walls and the lip of their near rim.
+const COLOR_PIT_WALL := Color(0.38, 0.31, 0.26)
+const COLOR_PIT_LIP := Color(0.75, 0.68, 0.6)
 
 ## What a highlighted cell means (colors below).
 enum Mark { MOVE, TARGET, AREA, PATH, SELECTED }
@@ -120,10 +123,10 @@ func set_hover(cell: Vector2i) -> void:
 # ---------------------------------------------------------------- drawing
 
 func _draw() -> void:
-	var s := board_size()
-	for y in s.y:
-		for x in s.x:
-			_draw_cell(Vector2i(x, y))
+	# Back to front (further rows first), so art taller than its cell (a
+	# rock, a wall piece) overlaps the cells behind it, not the ones in front.
+	for cell in _cells_back_to_front():
+		_draw_cell(cell)
 	for layer in _marks:
 		for cell in layer:
 			draw_colored_polygon(_inset(cell, 3.0), MARK_COLORS[layer[cell]])
@@ -135,49 +138,145 @@ func _draw() -> void:
 	if _in_bounds(_hover):
 		_outline(_hover, COLOR_HOVER, 2.0)
 
-## One cell: its terrain's tile art if it has one, else a placeholder
-## (the terrain's colour, checkered, plus a simple mark per kind).
+
+## Every cell, from the back of the board (top of the screen) to the front:
+## by x + y, then x.
+func _cells_back_to_front() -> Array[Vector2i]:
+	var s := board_size()
+	var out: Array[Vector2i] = []
+	for depth in s.x + s.y - 1:
+		for x in range(maxi(0, depth - s.y + 1), mini(depth, s.x - 1) + 1):
+			out.append(Vector2i(x, depth - x))
+	return out
+
+
+# ------------------------------------------------------------- autotiling
+# A cell's diamond has 4 SIDES, each shared with one grid neighbour, and 4
+# CORNERS, each touching one diagonal neighbour:
+#   NE side <-> (x, y-1)   SE side <-> (x+1, y)
+#   SW side <-> (x, y+1)   NW side <-> (x-1, y)
+#   top corner (between NW and NE) <-> (x-1, y-1)   right (NE, SE) <-> (x+1, y-1)
+#   bottom (SE, SW) <-> (x+1, y+1)                  left (SW, NW) <-> (x-1, y+1)
+
+## Neighbour step of each side: NE, SE, SW, NW.
+const SIDE_STEPS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+## Each corner: [diagonal step, side before it, side after it] (side indices
+## into SIDE_STEPS): top, right, bottom, left.
+const CORNERS := [
+	[Vector2i(-1, -1), 3, 0],
+	[Vector2i(1, -1), 0, 1],
+	[Vector2i(1, 1), 1, 2],
+	[Vector2i(-1, 1), 2, 3],
+]
+## Where each piece is in the autotile sheet (column, row): the sides (NE,
+## SE, SW, NW), the corners (top, right, bottom, left) and the base.
+const SIDE_PIECES: Array[Vector2i] = [Vector2i(2, 0), Vector2i(2, 2), Vector2i(0, 2), Vector2i(0, 0)]
+const CORNER_PIECES: Array[Vector2i] = [Vector2i(1, 0), Vector2i(2, 1), Vector2i(1, 2), Vector2i(0, 1)]
+const BASE_PIECE := Vector2i(1, 1)
+
+
+## Does `cell`'s terrain `t` join up with the cell one `step` away? Never
+## off the board.
+func _joins(t: TerrainDef, cell: Vector2i, step: Vector2i) -> bool:
+	var n := cell + step
+	return _in_bounds(n) and t.connects_to(state.terrain_at(n))
+
+
+## Which of the 4 sides join (NE, SE, SW, NW) and which corners need their
+## notch piece (top, right, bottom, left): both sides around it join, the
+## diagonal cell doesn't.
+func _joined_sides(t: TerrainDef, cell: Vector2i) -> Array[bool]:
+	var out: Array[bool] = []
+	for step in SIDE_STEPS:
+		out.append(_joins(t, cell, step))
+	return out
+
+
+func _notched_corners(t: TerrainDef, cell: Vector2i, sides: Array[bool]) -> Array[bool]:
+	var out: Array[bool] = []
+	for c in CORNERS:
+		out.append(sides[c[1]] and sides[c[2]] and not _joins(t, cell, c[0]))
+	return out
+
+
+## One cell: its terrain's autotile pieces, else its single tile, else a
+## placeholder (which joins up the same way).
 func _draw_cell(cell: Vector2i) -> void:
 	var t: TerrainDef = state.terrain_at(cell) if state else null
+	if t and t.autotile:
+		_draw_autotile(cell, t)
+		return
 	var tex: Texture2D = t.tile if t and t.tile else tile_texture
-	var corner := cell_top(cell) - Vector2(cell_size.x / 2.0, 0).floor()
 	if tex:
-		draw_texture(tex, corner)
+		draw_texture(tex, cell_top(cell) - Vector2(cell_size.x / 2.0, 0).floor())
 		return
+	_draw_placeholder(cell, t)
+
+
+## The 9-piece sheet: base, then the sides that don't join, then the
+## corners that need a notch. Pieces taller than a cell are bottom-aligned.
+func _draw_autotile(cell: Vector2i, t: TerrainDef) -> void:
+	var sheet := t.autotile
+	var piece := (Vector2(sheet.get_size()) / 3.0).floor()
+	var box := cell_top(cell) - Vector2(cell_size.x / 2.0, 0)
+	var at := (box + Vector2((cell_size.x - piece.x) / 2.0, cell_size.y - piece.y)).floor()
+	var draw_piece := func(slot: Vector2i) -> void:
+		draw_texture_rect_region(sheet, Rect2(at, piece), Rect2(Vector2(slot) * piece, piece))
+	draw_piece.call(BASE_PIECE)
+	var sides := _joined_sides(t, cell)
+	for i in 4:
+		if not sides[i]:
+			draw_piece.call(SIDE_PIECES[i])
+	var notches := _notched_corners(t, cell, sides)
+	for i in 4:
+		if notches[i]:
+			draw_piece.call(CORNER_PIECES[i])
+
+
+## No art yet: the terrain's colour (checkered), with a strong outline where
+## the neighbour doesn't join and only a faint grid line where it does (so a
+## patch of grass reads as one patch, and cells stay countable). A
+## hole is dark, with a wall face along its back sides that don't join and a
+## lighter lip along its front ones, plus a little wall at a back notch.
+func _draw_placeholder(cell: Vector2i, t: TerrainDef) -> void:
+	var d := diamond(cell)  # top, right, bottom, left
 	var base := t.color if t else COLOR_LIGHT
-	var color := base if (cell.x + cell.y) % 2 == 0 else base.darkened(0.12)
-	draw_colored_polygon(diamond(cell), color)
-	_outline(cell, COLOR_EDGE, 1.0)
-	if t == null:
-		return
-	var c := cell_center(cell)
-	#match t.ground:
-		#TerrainDef.Ground.WALL:
-			## A low block: the cell's diamond raised, with two darker sides.
-			#var lift := Vector2(0, -14)
-			#var d := _inset(cell, 10.0)
-			#draw_colored_polygon(PackedVector2Array([d[3], d[2], d[2] + lift, d[3] + lift]), base.darkened(0.3))
-			#draw_colored_polygon(PackedVector2Array([d[2], d[1], d[1] + lift, d[2] + lift]), base.darkened(0.45))
-			#var top := PackedVector2Array()
-			#for p in d:
-				#top.append(p + lift)
-			#draw_colored_polygon(top, base.lightened(0.25))
-		#TerrainDef.Ground.HOLE:
-			## A pit: a darker inner diamond with a lighter rim at the back.
-			#draw_colored_polygon(_inset(cell, 8.0), Color(0, 0, 0, 0.8))
-			#var d := _inset(cell, 8.0)
-			#draw_polyline(PackedVector2Array([d[3], d[0], d[1]]), base.lightened(0.3), 2.0)
-	#if t.hides_occupant:
-		## Grass tufts: little V shapes.
-		#for o in [Vector2(-34, -4), Vector2(-8, -14), Vector2(20, -2), Vector2(-14, 12), Vector2(36, 8), Vector2(8, 16)]:
-			#var p: Vector2 = c + o
-			#draw_polyline(PackedVector2Array([p + Vector2(-5, -9), p, p + Vector2(5, -9)]), base.lightened(0.35), 2.0)
-	#elif t.ground == TerrainDef.Ground.OPEN and t.has_behaviour():
-		## Something lives here (brambles): little thorny crosses.
-		#for o in [Vector2(-30, -2), Vector2(0, -14), Vector2(28, 0), Vector2(0, 14)]:
-			#var p: Vector2 = c + o
-			#draw_line(p + Vector2(-5, -4), p + Vector2(5, 4), base.lightened(0.4), 2.0)
-			#draw_line(p + Vector2(-5, 4), p + Vector2(5, -4), base.lightened(0.4), 2.0)
+	var hole := t != null and t.ground == TerrainDef.Ground.HOLE
+	var fill := Color(0.05, 0.04, 0.06) if hole else (base if (cell.x + cell.y) % 2 == 0 else base.darkened(0.12))
+	draw_colored_polygon(d, fill)
+	var sides: Array[bool] = [false, false, false, false]
+	if t:
+		sides = _joined_sides(t, cell)
+	# Side i runs from corner i to corner i + 1 (NE: top -> right ...).
+	var wall := Vector2(0, roundf(cell_size.y * 0.3))
+	for i in 4:
+		var a := d[i]
+		var b := d[(i + 1) % 4]
+		if sides[i]:
+			# Joined: seamless inside a pit; a faint grid line on ground, so
+			# the cells stay countable.
+			if not hole:
+				draw_line(a, b, Color(COLOR_EDGE, 0.35), 1.0)
+			continue
+		if hole and (i == 0 or i == 3):
+			# A back side: the far wall going down into the pit.
+			for part in Geometry2D.intersect_polygons(PackedVector2Array([a, b, b + wall, a + wall]), d):
+				draw_colored_polygon(part, COLOR_PIT_WALL)
+			draw_line(a, b, COLOR_PIT_LIP, 2.0)
+		elif hole:
+			draw_line(a, b, COLOR_PIT_LIP, 2.0)  # the near rim's lip
+		else:
+			draw_line(a, b, COLOR_EDGE, 1.0)
+	if hole and t:
+		var notches := _notched_corners(t, cell, sides)
+		if notches[0]:
+			# Back notch: both back sides join, the cell behind doesn't: the
+			# corner of the far wall shows at the top.
+			var top := d[0]
+			var hw := cell_size.x * 0.12
+			var hh := cell_size.y * 0.12
+			draw_colored_polygon(PackedVector2Array([top, top + Vector2(hw, hh), top + Vector2(hw, hh) + wall * 0.6,
+				top + wall * 0.6, top + Vector2(-hw, hh) + wall * 0.6, top + Vector2(-hw, hh)]), COLOR_PIT_WALL)
 
 
 func _outline(cell: Vector2i, color: Color, width: float) -> void:
