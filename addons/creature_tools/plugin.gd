@@ -29,7 +29,7 @@ func _enter_tree() -> void:
 	add_inspector_plugin(_card_inspector)
 	_map_inspector = MapInspectorPlugin.new(_context, get_undo_redo())
 	add_inspector_plugin(_map_inspector)
-	_terrain_inspector = TerrainInspectorPlugin.new(_context)
+	_terrain_inspector = TerrainInspectorPlugin.new(_context, get_undo_redo())
 	add_inspector_plugin(_terrain_inspector)
 	_part_screen = PartEditorScreen.new(_context, get_undo_redo())
 	EditorInterface.get_editor_main_screen().add_child(_part_screen)

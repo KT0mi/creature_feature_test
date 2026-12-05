@@ -6,10 +6,12 @@ extends EditorInspectorPlugin
 const TerrainTilesPanel := preload("res://addons/creature_tools/terrain/terrain_tiles_panel.gd")
 
 var _context  # ToolsContext
+var _undo: EditorUndoRedoManager
 
 
-func _init(context) -> void:
+func _init(context, undo: EditorUndoRedoManager = null) -> void:
 	_context = context
+	_undo = undo
 
 
 func _can_handle(object: Object) -> bool:
@@ -17,4 +19,4 @@ func _can_handle(object: Object) -> bool:
 
 
 func _parse_begin(object: Object) -> void:
-	add_custom_control(TerrainTilesPanel.new(_context, object))
+	add_custom_control(TerrainTilesPanel.new(_context, object, _undo))

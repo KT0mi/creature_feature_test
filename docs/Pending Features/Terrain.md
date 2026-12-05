@@ -36,9 +36,12 @@ A terrain's **behaviour** stays on its `TerrainDef`; its **look** is a `TerrainT
   2. **`tile`**: one picture per cell;
   3. nothing: a placeholder in its `color` (it joins up the same way as an autotile).
 - **`variants`**: extra looks for the plain middle (alternatives to the sheet's base piece, or to the tile), one cell each; every cell picks one from its position (always the same, no flicker), so big areas don't look stamped.
-- **Preview tool**: selecting a terrain (or a TerrainTiles) shows the **Terrain tiles** panel on top of the inspector: pick the look (default or a biome's), see the sheet cut into its labelled pieces (empty ones marked) and the variants, warnings (sheet not 3 × 3, pieces not the cell's width) and a live preview board with test patterns (shapes, a big field, a checkerboard).
+- **Verticality**: tiles can be little **iso-cubes** (a top face, the plane units stand on, and side faces below it). `TerrainTiles.plane_center` = the pixel of the art (and of each sheet piece) at the **middle of the top face**: it goes on the cell's centre. (-1, -1) = flat art (centred, plane at the bottom). Cells are drawn back to front, so a cube's front faces show only where the cell in front of it is missing.
+- **Holes draw nothing**: the front faces of the cubes behind a hole are its far wall, the cubes in front hide the near one, and the background shows at the bottom (give the hole a darker, lower tile if you want a floor). Placeholders are cubes too (`BoardView.PLACEHOLDER_DEPTH`).
+- **Autotile layers**: the sheet's **top row** (NW side, top corner, NE side: the north pieces) is drawn **behind** the base (z −1), then the base, then the middle row's corners, then the **bottom row** in front.
+- **Preview tool**: selecting a terrain (or a TerrainTiles) shows the **Terrain tiles** panel on top of the inspector: pick the look (default or a biome's), see the **plane** on the art (the cell's diamond where `plane_center` puts it; **click the art to set it**, undoable; **Flat** resets it), the sheet cut into its labelled pieces (empty ones marked) and the variants, warnings (sheet not 3 × 3, pieces not the cell's width) and a live preview board with test patterns (shapes, a big field, a checkerboard).
 
-**The 9-piece sheet**: one PNG, 3 × 3 pieces, each piece **one cell** (the board's `cell_size`, now 128 × 64, so the sheet is 384 × 192). A piece may be taller than a cell (a rock's top); it's then drawn bottom-aligned. Each piece sits where it shows on the cell:
+**The 9-piece sheet**: one PNG, 3 × 3 pieces, all pieces the same size, each one cell wide (the board's `cell_size`, now 128 × 64) and as tall as the art needs (a cube with 64 px faces: 128 × 128 pieces, a 384 × 384 sheet); every piece is placed by `plane_center`, like a tile. Each piece sits where it shows on the cell:
 ```
 [ NW side     ][ top corner    ][ NE side      ]
 [ left corner ][ base          ][ right corner ]

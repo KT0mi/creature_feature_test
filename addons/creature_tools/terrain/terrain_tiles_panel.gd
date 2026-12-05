@@ -1,5 +1,8 @@
 ## Inspector panel for terrain art: a TerrainDef (pick which look: the
 ## default or a biome's) or a TerrainTiles on its own.
+##   - the PLANE: the tile (or the sheet's base piece) zoomed, with the
+##     cell's diamond where plane_center puts it; click the art to set
+##     plane_center there (undoable), "Flat" resets it;
 ##   - the 9-piece autotile sheet cut into its pieces, each labelled with
 ##     where it goes (empty pieces marked), and the variants;
 ##   - warnings (sheet not 3 x 3, pieces not the cell's size...);
@@ -11,6 +14,7 @@
 extends VBoxContainer
 
 const WARNING_COLOR := Color(1, 0.45, 0.4)
+const PlaneView := preload("res://addons/creature_tools/terrain/plane_view.gd")
 ## Piece names, by sheet slot (column, row).
 const PIECE_NAMES := {
 	Vector2i(0, 0): "NW side", Vector2i(1, 0): "top corner", Vector2i(2, 0): "NE side",
@@ -37,12 +41,16 @@ var _warnings: Label
 var _viewport: SubViewport
 var _board: BoardView
 var _looks: Array = []  # [label, Biome or null] per look_choice item
+var _plane: PlaneView
+var _plane_info: Label
+var _undo: EditorUndoRedoManager  # null outside the editor: no undo
 var _refresh_queued := false
 
 
 ## `object`: a TerrainDef or a TerrainTiles.
-func _init(context, object: Resource) -> void:
+func _init(context, object: Resource, undo: EditorUndoRedoManager = null) -> void:
 	_context = context
+	_undo = undo
 	if object is TerrainDef:
 		_terrain = object
 	else:
@@ -121,7 +129,24 @@ func _build_ui() -> void:
 	center.add_child(container)
 	add_child(center)
 
-	add_child(_label("Autotile pieces (where each goes on the cell):"))
+	# The plane: where the top face (units stand there) is on the art.
+	add_child(_label("Plane: click the art where the middle of the top face is (plane_center):"))
+	var plane_row := HBoxContainer.new()
+	_plane_info = _label("")
+	plane_row.add_child(_plane_info)
+	var flat := Button.new()
+	flat.text = "Flat"
+	flat.tooltip_text = "plane_center = (-1, -1): flat art, centred, plane at the bottom."
+	flat.pressed.connect(func() -> void: _set_plane_center(Vector2i(-1, -1)))
+	plane_row.add_child(flat)
+	add_child(plane_row)
+	_plane = PlaneView.new()
+	_plane.picked.connect(_set_plane_center)
+	var plane_center := CenterContainer.new()
+	plane_center.add_child(_plane)
+	add_child(plane_center)
+
+	add_child(_label("Autotile pieces (where each goes on the cell; yellow = the plane):"))
 	_pieces = GridContainer.new()
 	_pieces.columns = 3
 	add_child(_pieces)
@@ -177,11 +202,58 @@ func _refresh() -> void:
 	var current := _current()
 	var look: TerrainTiles = current[0]
 	var biome: Biome = current[1]
+	_show_plane(look)
 	_show_pieces(look)
 	_show_variants(look)
 	_warnings.text = "\n".join(_problems(look))
 	_warnings.visible = not _warnings.text.is_empty()
 	_refresh_board(look, biome)
+
+
+## The board's cell size, as set in the panel (width, width / 2).
+func _cell() -> Vector2i:
+	var w := int(_cell_w.value)
+	return Vector2i(w, w / 2)
+
+
+## The big plane view: the tile, or the sheet's base piece.
+func _show_plane(look: TerrainTiles) -> void:
+	_plane.texture = null
+	if look and look.autotile:
+		var piece := (Vector2(look.autotile.get_size()) / 3.0).floor()
+		_plane.texture = look.autotile
+		_plane.region = Rect2(Vector2(BoardView.BASE_PIECE) * piece, piece)
+	elif look and look.tile:
+		_plane.texture = look.tile
+		_plane.region = Rect2()
+	if _plane.texture == null:
+		_plane_info.text = "(no art)"
+		_plane.refresh()
+		return
+	var size := _plane.region.size if _plane.region.has_area() else Vector2(_plane.texture.get_size())
+	_plane.anchor = look.anchor(size, _cell())
+	_plane.cell_size = _cell()
+	_plane.zoom = 2.0 if size.x <= 160 else 1.0
+	_plane_info.text = "plane_center %s%s" % [look.plane_center,
+		"  (flat: plane at the bottom)" if look.plane_center.x < 0 else ""]
+	_plane.refresh()
+
+
+## Sets the shown look's plane_center (undoable in the editor).
+func _set_plane_center(pixel: Vector2i) -> void:
+	var look: TerrainTiles = _current()[0]
+	if look == null:
+		return
+	if _undo == null:
+		look.plane_center = pixel
+		_refresh()
+		return
+	_undo.create_action("Terrain tiles: plane_center %s" % pixel)
+	_undo.add_do_property(look, &"plane_center", pixel)
+	_undo.add_undo_property(look, &"plane_center", look.plane_center)
+	_undo.add_do_method(self, &"_refresh")
+	_undo.add_undo_method(self, &"_refresh")
+	_undo.commit_action()
 
 
 ## Pieces of the sheet, each with its slot's name ("(empty)" if blank).
@@ -201,13 +273,15 @@ func _show_pieces(look: TerrainTiles) -> void:
 			var atlas := AtlasTexture.new()
 			atlas.atlas = sheet
 			atlas.region = Rect2(Vector2(slot) * piece, piece)
-			var rect := TextureRect.new()
-			rect.texture = atlas
-			rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			rect.custom_minimum_size = piece * minf(1.0, 96.0 / piece.x)
-			rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			box.add_child(rect)
+			var thumb := PlaneView.new()
+			thumb.texture = sheet
+			thumb.region = atlas.region
+			thumb.anchor = look.anchor(piece, _cell())
+			thumb.cell_size = _cell()
+			thumb.zoom = minf(1.0, 96.0 / piece.x)
+			thumb.clickable = false
+			thumb.refresh()
+			box.add_child(thumb)
 			var empty := image != null and image.get_region(Rect2i(atlas.region)).is_invisible()
 			box.add_child(_label(PIECE_NAMES[slot] + (" (empty)" if empty else "")))
 			_pieces.add_child(box)
@@ -243,14 +317,27 @@ func _problems(look: TerrainTiles) -> PackedStringArray:
 		var piece := (size / 3.0).floor()
 		if piece.x != cell.x:
 			out.append("Pieces are %d px wide, cells %d: they won't line up." % [piece.x, cell.x])
-		elif piece.y < cell.y:
-			out.append("Pieces are %d px tall, cells %d: too short." % [piece.y, cell.y])
-	elif look.tile and look.tile.get_width() != int(cell.x):
-		out.append("The tile is %d px wide, cells %d." % [look.tile.get_width(), cell.x])
+		out.append_array(_plane_problems(look, piece, cell))
+	elif look.tile:
+		if look.tile.get_width() != int(cell.x):
+			out.append("The tile is %d px wide, cells %d." % [look.tile.get_width(), cell.x])
+		out.append_array(_plane_problems(look, Vector2(look.tile.get_size()), cell))
 	for v in look.variants:
 		if v and v.get_width() != int(cell.x):
 			out.append("A variant is %d px wide, cells %d." % [v.get_width(), cell.x])
 			break
+	return out
+
+
+## Art taller than a cell left "flat" (its plane is then its bottom cell),
+## or a plane_center outside the art.
+func _plane_problems(look: TerrainTiles, size: Vector2, cell: Vector2) -> PackedStringArray:
+	var out := PackedStringArray()
+	if look.plane_center.x < 0:
+		if size.y > cell.y:
+			out.append("The art is taller than a cell but plane_center is flat: click the middle of its top face below.")
+	elif look.plane_center.x >= size.x or look.plane_center.y >= size.y:
+		out.append("plane_center %s is outside the art (%dx%d)." % [look.plane_center, size.x, size.y])
 	return out
 
 
@@ -275,8 +362,7 @@ func _refresh_board(look: TerrainTiles, biome: Biome) -> void:
 			cells.append(shown if ch == "x" else ground)
 	var state := BattleState.new()
 	state.set_terrain(size, cells)
-	var w := int(_cell_w.value)
-	_board.cell_size = Vector2i(w, w / 2)
+	_board.cell_size = _cell()
 	_board.biome = biome
 	_board.set_state(state)
 	var box := _board.board_rect()
