@@ -797,6 +797,23 @@ func _roll_attack(attacker: BattleUnit, victim: BattleUnit) -> void:
 
 ## BattleContext: one luck roll of `source` against `target` outside an
 ## attack (traps, status effects...). See BattleContext.roll_luck().
+## BattleContext: something happening TO `unit` with `probability` (a bridge
+## giving way...), rolled with the battle's seeded RNG. If `unit` holds a
+## grit edge (Focused / Guarded), it's rolled twice and it only happens if
+## both say so (EDGE_USED; a Guard is used up). AI simulations (EXPECTED
+## luck) don't roll: it never happens there.
+func chance(probability: float, unit: BattleUnit = null) -> bool:
+	var side := edge_side(null, unit) if unit != null else 0
+	if side != 0:
+		_use_edge(null, unit, side)
+	if luck == Luck.EXPECTED:
+		return false
+	var happens := state.rng.randf() < probability
+	if side != 0 and happens:
+		happens = state.rng.randf() < probability  # the unit's edge: twice
+	return happens
+
+
 func roll_luck(source: BattleUnit, target: BattleUnit) -> int:
 	var side := edge_side(source, target)
 	if side != 0:
@@ -942,13 +959,26 @@ func _check_fall(unit: BattleUnit) -> void:
 	var t := state.terrain_at(unit.position)
 	if t == null or t.standable(false):
 		return
+	fall(unit, t.collision_multiplier)
+
+
+## BattleContext: `unit` falls (into a hole, through a bridge...): FELL,
+## collision damage (from its own build) x `multiplier`, then it climbs out
+## onto the nearest cell it can stand on, preferring other terrain than
+## the one it fell from (off the bridge, not further along it) (MOVED).
+## Airborne units don't fall. A walk it was on stops there (it's no longer
+## where the next step expects it).
+func fall(unit: BattleUnit, multiplier: float = 1.0) -> void:
+	if unit == null or not unit.is_alive() or unit.is_airborne():
+		return
+	var from_terrain := state.terrain_at(unit.position)
 	var fell := _event(BattleEvent.Type.FELL, unit)
 	fell.to = unit.position
 	_emit(fell)
-	_hurt(unit, roundi(CombatRules.collision_damage(unit) * t.collision_multiplier), null)
+	_hurt(unit, roundi(CombatRules.collision_damage(unit) * multiplier), null)
 	if not unit.is_alive():
 		return
-	var out := _nearest_standable(unit)
+	var out := _nearest_standable(unit, from_terrain)
 	if out == unit.position:
 		return  # nowhere to go (a board full of holes): it stays
 	var moved := _event(BattleEvent.Type.MOVED, unit)
@@ -959,16 +989,22 @@ func _check_fall(unit: BattleUnit) -> void:
 
 
 ## The closest cell `unit` can stand on (fewest steps, then row by row),
-## or its own cell if there's none.
-func _nearest_standable(unit: BattleUnit) -> Vector2i:
+## or its own cell if there's none. With `avoid`, cells of that terrain
+## only if there's no other.
+func _nearest_standable(unit: BattleUnit, avoid: TerrainDef = null) -> Vector2i:
 	var from := unit.position
+	var fallback := from
 	for d in range(1, state.size.x + state.size.y):
 		for y in range(from.y - d, from.y + d + 1):
 			for x in range(from.x - d, from.x + d + 1):
 				var c := Vector2i(x, y)
-				if absi(x - from.x) + absi(y - from.y) == d and can_enter(unit, c):
+				if absi(x - from.x) + absi(y - from.y) != d or not can_enter(unit, c):
+					continue
+				if avoid == null or state.terrain_at(c) != avoid:
 					return c
-	return from
+				if fallback == from:
+					fallback = c  # same terrain: only if nothing else
+	return fallback
 
 
 ## Damage (attacks, collisions): DAMAGED event, then death check.

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="TerrainBridge" format=3]
+
+[ext_resource type="Script" uid="uid://f2bmocui4p45" path="res://core/battle/terrain/terrain_tiles.gd" id="1_tiles"]
+[ext_resource type="Script" uid="uid://jmvhndiihobx" path="res://creatures/terrain/terrain_bridge/terrain_bridge.gd" id="2_bridge"]
+
+[sub_resource type="Resource" id="Resource_tiles"]
+script = ExtResource("1_tiles")
+color = Color(0.55, 0.38, 0.22, 1)
+metadata/_custom_type_script = "uid://f2bmocui4p45"
+
+[resource]
+script = ExtResource("2_bridge")
+fall_chance = 0.1
+symbol = "="
+collision_multiplier = 1.0
+max_triggers_per_action = 99
+tiles = SubResource("Resource_tiles")
+id = &"bridge"
+name = "Bridge"
+description = "Whenever you step on this terrain: 10% chance of falling and receiving collision damage."
+metadata/_custom_type_script = "uid://jmvhndiihobx"

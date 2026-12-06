@@ -119,6 +119,21 @@ func roll_luck(_source: BattleUnit, _target: BattleUnit) -> int:
 	return _todo("roll_luck")
 
 
+## Something happening TO `unit` with `probability` (0..1), e.g. a bridge
+## giving way under it. Seeded (replays stay exact); a grit edge on `unit`
+## makes it roll twice (it happens only if both rolls say so). Never in AI
+## simulations.
+func chance(_probability: float, _unit: BattleUnit = null) -> bool:
+	return _todo("chance")
+
+
+## `unit` falls (into a hole, through a bridge): FELL, its collision damage
+## x `multiplier`, then it climbs out onto the nearest cell it can stand on
+## (other terrain than where it fell, if there's any). Not airborne units.
+func fall(_unit: BattleUnit, _multiplier: float = 1.0) -> void:
+	_todo("fall")
+
+
 ## True if the attack being played right now MISSED `unit` (its effects
 ## then skip that unit). Always false outside an attack.
 func attack_missed(_unit: BattleUnit) -> bool:

@@ -12,7 +12,10 @@ metadata/_custom_type_script = "uid://f2bmocui4p45"
 [resource]
 script = ExtResource("3_gonkw")
 symbol = "b"
+power = 2
+max_triggers_per_action = 99
 tiles = SubResource("Resource_uqxs0")
 id = &"brambles"
 name = "Brambles"
+description = "Thorny: 2 damage every time a creature steps into it on the ground."
 metadata/_custom_type_script = "uid://cwamy4k8y64xl"
