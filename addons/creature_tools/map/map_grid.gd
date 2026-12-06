@@ -49,12 +49,14 @@ func _draw() -> void:
 			var rect := Rect2(Vector2(cell * cell_px), Vector2.ONE * cell_px)
 			var sym := map.symbol_at(cell)
 			var t: TerrainDef = terrain_by_symbol.get(sym)
-			draw_rect(rect, t.color if t else UNKNOWN)
+			# The terrain's colour in the map's biome (its look's placeholder colour).
+			var color: Color = t.color_for(map.biome) if t else UNKNOWN
+			draw_rect(rect, color)
 			if t:
 				# A hint of the ground kind, so rock and hole read at a glance.
 				match t.ground:
 					TerrainDef.Ground.WALL:
-						draw_rect(rect.grow(-cell_px * 0.2), t.color.lightened(0.25))
+						draw_rect(rect.grow(-cell_px * 0.2), color.lightened(0.25))
 					TerrainDef.Ground.HOLE:
 						draw_rect(rect.grow(-cell_px * 0.2), Color.BLACK)
 			draw_rect(rect, GRID_LINE, false, 1.0)

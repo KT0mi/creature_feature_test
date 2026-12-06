@@ -13,4 +13,6 @@ metadata/_custom_type_script = "uid://f2bmocui4p45"
 script = ExtResource("3_gonkw")
 symbol = "b"
 tiles = SubResource("Resource_uqxs0")
+id = &"brambles"
+name = "Brambles"
 metadata/_custom_type_script = "uid://cwamy4k8y64xl"

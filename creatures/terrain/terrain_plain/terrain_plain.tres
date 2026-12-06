@@ -3,9 +3,12 @@
 [ext_resource type="Script" uid="uid://dphwgvxb11pqn" path="res://core/battle/terrain/map/biome.gd" id="1_dq6mt"]
 [ext_resource type="Script" uid="uid://cjxigsr6yqdis" path="res://core/battle/terrain/terrain_def.gd" id="1_rq67x"]
 [ext_resource type="Script" uid="uid://f2bmocui4p45" path="res://core/battle/terrain/terrain_tiles.gd" id="2_6gcih"]
+[ext_resource type="Texture2D" uid="uid://m5rrvvn2kp03" path="res://creatures/terrain/terrain_plain/terrain_plains_tile_grassland.png" id="4_6gcih"]
 
 [sub_resource type="Resource" id="Resource_1upu7"]
 script = ExtResource("2_6gcih")
+plane_center = Vector2i(80, 48)
+tile = ExtResource("4_6gcih")
 color = Color(0.32941177, 0.8392157, 0.13333334, 1)
 metadata/_custom_type_script = "uid://f2bmocui4p45"
 

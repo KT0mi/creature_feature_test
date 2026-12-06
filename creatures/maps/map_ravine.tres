@@ -1,12 +1,13 @@
 [gd_resource type="Resource" script_class="BattleMap" format=3 uid="uid://bcadql8w8lppx"]
 
 [ext_resource type="Script" uid="uid://dpmgi0gntughs" path="res://core/battle/terrain/map/battle_map.gd" id="1_6yxst"]
+[ext_resource type="Resource" path="res://creatures/biomes/biome_mountains.tres" id="1_jiuw3"]
 
 [resource]
 script = ExtResource("1_6yxst")
 id = &"ravine"
 name = "Ravine"
-biome = &"mountains"
+biome = ExtResource("1_jiuw3")
 rows = PackedStringArray(".oooo#.", "..#oo..", "...o...", ".......", "...o...", "..oo#..", ".#ooo..")
 spawns_team_0 = Array[Vector2i]([Vector2i(0, 3), Vector2i(0, 2), Vector2i(0, 4)])
 spawns_team_1 = Array[Vector2i]([Vector2i(6, 3), Vector2i(6, 4), Vector2i(6, 2)])
